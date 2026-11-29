@@ -1,6 +1,6 @@
-import * as T from '../vendor/three.module.min.js?v=267cd4de';
-import {TextureLoader} from './city-primitives.js?v=267cd4de'; // 手機貼圖減半
-import {toWorld,metersPerUnit as unit,buildingHeightAt} from '../world.mjs?v=267cd4de';
+import * as T from '../vendor/three.module.min.js?v=40d2273d';
+import {TextureLoader} from './city-primitives.js?v=40d2273d'; // 手機貼圖減半
+import {toWorld,metersPerUnit as unit,buildingHeightAt} from '../world.mjs?v=40d2273d';
 
 // Vehicles face local +X. Bake small parts into one vertex-coloured surface per
 // finish, so wheels, turbine vanes and hardware don't each submit a draw call.

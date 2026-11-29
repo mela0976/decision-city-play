@@ -1,4 +1,4 @@
-import {byId,metersPerUnit as unit} from './world.mjs?v=267cd4de';
+import {byId,metersPerUnit as unit} from './world.mjs?v=40d2273d';
 
 const office=byId.get('office');
 const angle=office.viewHeading;

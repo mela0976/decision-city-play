@@ -1,6 +1,6 @@
 // A27. The fixture visitor and the renderer both consume these metre-scale solids.
-import {metersPerUnit as unit} from '../world.mjs?v=267cd4de';
-import {venues,venuePoint,canopyReach} from '../venue-entrances.mjs?v=267cd4de';
+import {metersPerUnit as unit} from '../world.mjs?v=40d2273d';
+import {venues,venuePoint,canopyReach} from '../venue-entrances.mjs?v=40d2273d';
 
 const palettes={
   home:['#b9a592','#534d49','#705647'],

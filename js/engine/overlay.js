@@ -1,4 +1,4 @@
-import { byId, civicWalkway, height, locations, river, roads, water, width } from './world.mjs?v=267cd4de';
+import { byId, civicWalkway, height, locations, river, roads, water, width } from './world.mjs?v=40d2273d';
 
 const ink='#242b30';
 const paper='#fff2cd';

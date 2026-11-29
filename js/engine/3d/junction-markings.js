@@ -1,5 +1,5 @@
-import {crossings,crosswalks,paintedCrosswalks,alleyStops} from '../street-crossings.mjs?v=267cd4de';
-import {metersPerUnit as unit} from '../world.mjs?v=267cd4de';
+import {crossings,crosswalks,paintedCrosswalks,alleyStops} from '../street-crossings.mjs?v=40d2273d';
+import {metersPerUnit as unit} from '../world.mjs?v=40d2273d';
 
 export function paintJunctions(strip,mark){
   const ink='#f0eadc';

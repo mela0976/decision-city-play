@@ -1,8 +1,8 @@
 // 過場影片：靜音、playsinline、可跳過。
 // 清單裡沒有這支、載入失敗、或 3 秒內播不起來，就直接結束讓流程往下走。
 
-import { h, interaction } from '../dom.js?v=267cd4de';
-import { T } from '../strings.js?v=267cd4de';
+import { h, interaction } from '../dom.js?v=40d2273d';
+import { T } from '../strings.js?v=40d2273d';
 
 const START_TIMEOUT_MS = 3000;
 

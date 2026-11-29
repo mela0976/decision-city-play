@@ -1,7 +1,7 @@
-import {carRoute,carParking} from './drive-car.mjs?v=267cd4de'; // A26
-import {crossingForNode,gateAhead,waitSeconds,junctionById} from './street-crossings.mjs?v=267cd4de'; // A24
-import {curbContact} from './sidewalks.mjs?v=267cd4de';
-import {blocked,roadNodes,roadOptions,nearestOnRoad,metersPerUnit,worldContact} from './world.mjs?v=267cd4de';
+import {carRoute,carParking} from './drive-car.mjs?v=40d2273d'; // A26
+import {crossingForNode,gateAhead,waitSeconds,junctionById} from './street-crossings.mjs?v=40d2273d'; // A24
+import {curbContact} from './sidewalks.mjs?v=40d2273d';
+import {blocked,roadNodes,roadOptions,nearestOnRoad,metersPerUnit,worldContact} from './world.mjs?v=40d2273d';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const drivable=new Map(),edgeSignals=new Map();
 function laneGate(key,a,b,edge){
