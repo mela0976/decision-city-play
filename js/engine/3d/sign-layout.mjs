@@ -1,8 +1,8 @@
 // Street-side coordinates are metres. The frame of a panel uses Three's rotation about Y.
-import {buildings,buildingHeightAt,metersPerUnit as unit,nearestOnRoad,roads,toWorld} from '../world.mjs?v=40d2273d';
-import {urbanInfill} from '../infill.mjs?v=40d2273d';
-import {mallPromenade,neonDistrict} from '../neon-districts.mjs?v=40d2273d';
-import {hash} from './city-primitives.js?v=40d2273d';
+import {buildings,buildingHeightAt,metersPerUnit as unit,nearestOnRoad,roads,toWorld} from '../world.mjs?v=f7196764';
+import {urbanInfill} from '../infill.mjs?v=f7196764';
+import {mallPromenade,neonDistrict} from '../neon-districts.mjs?v=f7196764';
+import {hash} from './city-primitives.js?v=f7196764';
 
 const cell=24;
 // P2 perf：同樣的格子走訪順序（先 z 後 x、格內依加入順序），只是不再每格建立閉包與呼叫 some()。

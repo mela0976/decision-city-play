@@ -1,7 +1,7 @@
-import * as T from '../vendor/three.module.min.js?v=40d2273d';
-import {canvasTexture,shapes,mobileTextures} from './city-primitives.js?v=40d2273d';
-import {crossings,signalState} from '../street-crossings.mjs?v=40d2273d';
-import {placedPoles} from '../signal-poles.mjs?v=40d2273d';
+import * as T from '../vendor/three.module.min.js?v=f7196764';
+import {canvasTexture,shapes,mobileTextures} from './city-primitives.js?v=f7196764';
+import {crossings,signalState} from '../street-crossings.mjs?v=f7196764';
+import {placedPoles} from '../signal-poles.mjs?v=f7196764';
 
 // 燈桿位置見 signal-poles.mjs：落在車道上的會先移到路外，繪製和碰撞用同一份
 const poles=placedPoles;

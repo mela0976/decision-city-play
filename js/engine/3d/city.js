@@ -1,9 +1,9 @@
-import {canvasTexture,TextureLoader} from './city-primitives.js?v=40d2273d';
-export {canvasTexture} from './city-primitives.js?v=40d2273d';
-import * as T from '../vendor/three.module.min.js?v=40d2273d';
-import {trafficGreen} from '../navigation.js?v=40d2273d';
-import {buildLandmark} from './xinyi.js?v=40d2273d';
-import {buildings,civicWalkway,columns,columnNames,height,random,river,roads,rows,rowNames,width} from '../world.mjs?v=40d2273d';
+import {canvasTexture,TextureLoader} from './city-primitives.js?v=f7196764';
+export {canvasTexture} from './city-primitives.js?v=f7196764';
+import * as T from '../vendor/three.module.min.js?v=f7196764';
+import {trafficGreen} from '../navigation.js?v=f7196764';
+import {buildLandmark} from './xinyi.js?v=f7196764';
+import {buildings,civicWalkway,columns,columnNames,height,random,river,roads,rows,rowNames,width} from '../world.mjs?v=f7196764';
 
 export const unit=.105;
 const chunkSize=69;

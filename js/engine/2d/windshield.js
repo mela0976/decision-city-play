@@ -1,6 +1,6 @@
 // A26 perspective view for the Canvas renderer, using the same OSM geometry as the map.
-import {buildings,metersPerUnit as unit,roads} from '../world.mjs?v=40d2273d';
-import {drawCockpit} from '../car-cockpit.js?v=40d2273d';
+import {buildings,metersPerUnit as unit,roads} from '../world.mjs?v=f7196764';
+import {drawCockpit} from '../car-cockpit.js?v=f7196764';
 
 export function createWindshield(){
   const range=125/unit,refresh=15/unit;

@@ -1,3 +1,3 @@
 // 由 tools/publish.sh 產生，請改原始專案的 js/game/version.js。
-export const VERSION = '40d2273d';
-export const BUILT = '2026-11-29T02:43Z';
+export const VERSION = 'f7196764';
+export const BUILT = '2026-11-29T04:52Z';

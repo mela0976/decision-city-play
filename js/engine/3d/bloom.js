@@ -1,4 +1,4 @@
-import * as T from '../vendor/three.module.min.js?v=40d2273d';
+import * as T from '../vendor/three.module.min.js?v=f7196764';
 
 // The HDR scene is sampled once at full resolution. Bright texels contribute to
 // an eight-tap ring in the composite, while local lamp glows stay world-space.
