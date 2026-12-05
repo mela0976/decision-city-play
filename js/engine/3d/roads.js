@@ -1,11 +1,11 @@
-import * as T from '../vendor/three.module.min.js?v=427a1d96';
-import {roads,roadNodes,roadAt,roadOptions,inWuxing,toWorld,metersPerUnit as unit} from '../world.mjs?v=427a1d96';
-import {crossingForNode} from '../street-crossings.mjs?v=427a1d96';
-import {canvasTexture,hash,shapes} from './city-primitives.js?v=427a1d96';
-import {xinyiBusBay} from './furniture.js?v=427a1d96';
-import {paintJunctions} from './junction-markings.js?v=427a1d96'; // A24
+import * as T from '../vendor/three.module.min.js?v=d87c1694';
+import {roads,roadNodes,roadAt,roadOptions,inWuxing,toWorld,metersPerUnit as unit} from '../world.mjs?v=d87c1694';
+import {crossingForNode} from '../street-crossings.mjs?v=d87c1694';
+import {canvasTexture,hash,shapes} from './city-primitives.js?v=d87c1694';
+import {xinyiBusBay} from './furniture.js?v=d87c1694';
+import {paintJunctions} from './junction-markings.js?v=d87c1694'; // A24
 
-import {drawSidewalks} from './sidewalks.js?v=427a1d96'; // A24
+import {drawSidewalks} from './sidewalks.js?v=d87c1694'; // A24
 const {plane}=shapes;
 const BUS_ROADS=new Set(['忠孝東路四段','忠孝東路五段','仁愛路四段','信義路四段','信義路五段','南京東路五段']);
 export function createRoads({batch,furnitureInstance,doc,group,signs,enabled,sidewalks=drawSidewalks}) { // P2 perf：osm-city 可改成先保留位置、稍後才畫人行道

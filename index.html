@@ -21,19 +21,25 @@
   <meta name="twitter:description" content="選一個代理商職能，騎機車在台北信義區過完一個工作天，一天走過九年。">
   <meta name="twitter:image" content="https://mela0976.github.io/decision-city-play/assets/img/og.jpg">
   <meta name="twitter:image:alt" content="決策之城 Decision City：霓虹直書標題與「一天，走過九年」，背景是夜晚的台北信義區街道與台北 101">
+  <!-- 語言版本：網址帶 ?lang= 才是固定語言；不帶的依瀏覽器語言顯示，當作 x-default。
+       canonical 由 js/main.js 依目前網址寫入（指向自己），這裡不放，免得兩個值互相衝突。 -->
+  <link rel="alternate" hreflang="zh-Hant" href="https://mela0976.github.io/decision-city-play/?lang=zh">
+  <link rel="alternate" hreflang="en" href="https://mela0976.github.io/decision-city-play/?lang=en">
+  <link rel="alternate" hreflang="ja" href="https://mela0976.github.io/decision-city-play/?lang=ja">
+  <link rel="alternate" hreflang="x-default" href="https://mela0976.github.io/decision-city-play/">
   <link rel="icon" type="image/png" href="assets/img/icon.png">
   <link rel="apple-touch-icon" href="assets/img/icon.png">
   <!-- 標題主視覺最先抓：不然會排在引擎預載的地圖資料（約 830KB）後面，4G 上標題慢 1 秒；依方向只抓需要的那張 -->
   <link rel="preload" as="image" href="assets/img/portrait/title_key.webp" media="(orientation: portrait) and (max-width: 900px)" fetchpriority="high">
   <link rel="preload" as="image" href="assets/img/title_key.webp" media="not ((orientation: portrait) and (max-width: 900px))" fetchpriority="high">
-  <link rel="stylesheet" href="css/base.css?v=427a1d96">
-  <link rel="stylesheet" href="css/screens.css?v=427a1d96">
-  <link rel="stylesheet" href="css/play.css?v=427a1d96">
-  <link rel="stylesheet" href="css/panels.css?v=427a1d96">
-  <link rel="stylesheet" href="css/story.css?v=427a1d96">
-  <link rel="stylesheet" href="css/side.css?v=427a1d96">
-  <link rel="stylesheet" href="css/mobile.css?v=427a1d96">
-  <script type="module" src="js/main.js?v=427a1d96"></script>
+  <link rel="stylesheet" href="css/base.css?v=d87c1694">
+  <link rel="stylesheet" href="css/screens.css?v=d87c1694">
+  <link rel="stylesheet" href="css/play.css?v=d87c1694">
+  <link rel="stylesheet" href="css/panels.css?v=d87c1694">
+  <link rel="stylesheet" href="css/story.css?v=d87c1694">
+  <link rel="stylesheet" href="css/side.css?v=d87c1694">
+  <link rel="stylesheet" href="css/mobile.css?v=d87c1694">
+  <script type="module" src="js/main.js?v=d87c1694"></script>
 </head>
 <body>
   <main id="stage" data-phase="boot">

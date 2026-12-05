@@ -1,9 +1,9 @@
-import * as T from '../vendor/three.module.min.js?v=427a1d96';
-import {TilesRenderer} from '../vendor/tiles/index.three.js?v=427a1d96';
-import {GLTFLoader} from '../vendor/three-examples/loaders/GLTFLoader.js?v=427a1d96';
-import {DRACOLoader} from '../vendor/three-examples/loaders/DRACOLoader.js?v=427a1d96';
-import {copyrightStrings,rootURL} from '../google-session.js?v=427a1d96';
-import {geographicOrigin,geographicBounds,projectMeters} from '../world.mjs?v=427a1d96';
+import * as T from '../vendor/three.module.min.js?v=d87c1694';
+import {TilesRenderer} from '../vendor/tiles/index.three.js?v=d87c1694';
+import {GLTFLoader} from '../vendor/three-examples/loaders/GLTFLoader.js?v=d87c1694';
+import {DRACOLoader} from '../vendor/three-examples/loaders/DRACOLoader.js?v=d87c1694';
+import {copyrightStrings,rootURL} from '../google-session.js?v=d87c1694';
+import {geographicOrigin,geographicBounds,projectMeters} from '../world.mjs?v=d87c1694';
 
 function matrixAtOrigin() {
   const [latitude,longitude]=geographicOrigin;
