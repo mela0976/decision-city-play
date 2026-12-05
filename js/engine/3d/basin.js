@@ -1,5 +1,5 @@
-import * as T from '../vendor/three.module.min.js?v=d87c1694';
-import {toWorld,metersPerUnit as unit} from '../world.mjs?v=d87c1694';
+import * as T from '../vendor/three.module.min.js?v=6c297b92';
+import {toWorld,metersPerUnit as unit} from '../world.mjs?v=6c297b92';
 
 const noise=(x,y)=>{const v=Math.sin(x*127.1+y*311.7)*43758.5453;return v-Math.floor(v);};
 function valueNoise(x,y){

@@ -2,10 +2,10 @@
 //   showSlide    「提案第 n 頁」蓋章入手（那一年的一句答案）
 //   runSincere   一句真心話，話沒顯示完就被台灣的日常打斷。六種打斷各有一個畫面效果與合成音效。
 
-import { h, interaction, reducedMotion } from '../dom.js?v=d87c1694';
-import { T } from '../strings.js?v=d87c1694';
-import { icon } from './icons.js?v=d87c1694';
-import { avatarFor } from './phone.js?v=d87c1694';
+import { h, interaction, reducedMotion } from '../dom.js?v=6c297b92';
+import { T } from '../strings.js?v=6c297b92';
+import { icon } from './icons.js?v=6c297b92';
+import { avatarFor } from './phone.js?v=6c297b92';
 
 const CHAR_MS = 30;
 const CUT_AT = 0.58;

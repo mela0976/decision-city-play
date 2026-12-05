@@ -1,9 +1,9 @@
 // 任務卡與過關結算：疊在過場劇照上的兩張單據（票券的欄位、打孔、騎縫線、等寬數字）。
 // 過關時蓋上朱紅印章。年份是一塊壓克力燈箱招牌。
 
-import { h, interaction, formatDelta } from '../dom.js?v=d87c1694';
-import { T, METER_IDS, METER_NAMES } from '../strings.js?v=d87c1694';
-import { chapterCite } from './cite.js?v=d87c1694';
+import { h, interaction, formatDelta } from '../dom.js?v=6c297b92';
+import { T, METER_IDS, METER_NAMES } from '../strings.js?v=6c297b92';
+import { chapterCite } from './cite.js?v=6c297b92';
 
 const field = (label, value, className = '') => (value ? h('div', { class: `ticket-field ${className}`.trim() }, h('dt', { text: label }), h('dd', { text: value })) : null);
 

@@ -1,7 +1,7 @@
-import * as T from '../vendor/three.module.min.js?v=d87c1694';
-import {locations,ways,metersPerUnit as unit} from '../world.mjs?v=d87c1694';
-import {canvasTexture,shapes} from './city-primitives.js?v=d87c1694';
-import {xinyiBusBay} from './furniture.js?v=d87c1694';
+import * as T from '../vendor/three.module.min.js?v=6c297b92';
+import {locations,ways,metersPerUnit as unit} from '../world.mjs?v=6c297b92';
+import {canvasTexture,shapes} from './city-primitives.js?v=6c297b92';
+import {xinyiBusBay} from './furniture.js?v=6c297b92';
 const {plane}=shapes;
 // The rear quad reverses its positions so both sides keep the same reading order.
 const blade=new T.BufferGeometry();

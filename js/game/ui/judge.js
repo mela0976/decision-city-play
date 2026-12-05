@@ -2,8 +2,8 @@
 // 下面是整本書的目錄：依書的頁序分 Intro／People／Model／AI 四段，每篇一列寫頁碼、篇名、作者、一句摘要、在遊戲裡的哪一關。
 // 摘要預設兩行，點篇名展開全文。
 
-import { h, fill, arrowFocus } from '../dom.js?v=d87c1694';
-import { T } from '../strings.js?v=d87c1694';
+import { h, fill, arrowFocus } from '../dom.js?v=6c297b92';
+import { T } from '../strings.js?v=6c297b92';
 
 const SECTIONS = ['Intro', 'People', 'Model', 'AI'];
 

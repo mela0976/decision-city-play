@@ -1,10 +1,10 @@
-import * as T from '../vendor/three.module.min.js?v=d87c1694';
-import {canvasTexture,hash,shapes} from './city-primitives.js?v=d87c1694';
-import {venues,venuePoint} from '../venue-entrances.mjs?v=d87c1694'; // A27
-import {byId,metersPerUnit as unit} from '../world.mjs?v=d87c1694';
-import {signalState} from '../street-crossings.mjs?v=d87c1694'; // A24
-import {marketCarts,nightMarketOpen} from '../night-market.mjs?v=d87c1694';
-import {nightScenes,vendorCounters} from './night-scenes.js?v=d87c1694';
+import * as T from '../vendor/three.module.min.js?v=6c297b92';
+import {canvasTexture,hash,shapes} from './city-primitives.js?v=6c297b92';
+import {venues,venuePoint} from '../venue-entrances.mjs?v=6c297b92'; // A27
+import {byId,metersPerUnit as unit} from '../world.mjs?v=6c297b92';
+import {signalState} from '../street-crossings.mjs?v=6c297b92'; // A24
+import {marketCarts,nightMarketOpen} from '../night-market.mjs?v=6c297b92';
+import {nightScenes,vendorCounters} from './night-scenes.js?v=6c297b92';
 
 export const windowKinds=['old','oldB','oldC','new','towerB','towerC','office'];
 const shopKinds=[...'abcdefghijkl'].map(letter=>'shop'+letter).concat('mall');

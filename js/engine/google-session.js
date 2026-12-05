@@ -1,4 +1,4 @@
-import {GOOGLE_MAPS_API_KEY} from './config.js?v=d87c1694';
+import {GOOGLE_MAPS_API_KEY} from './config.js?v=6c297b92';
 
 export const rootURL='https://tile.googleapis.com/v1/3dtiles/root.json';
 
