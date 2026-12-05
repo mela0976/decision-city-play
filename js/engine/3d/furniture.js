@@ -1,9 +1,9 @@
-import {placeTree} from './vegetation.js?v=f7196764';
-import {hash} from './city-primitives.js?v=f7196764';
-import {crossings} from '../street-crossings.mjs?v=f7196764';
-import {carriagewayAt} from '../sidewalks.mjs?v=f7196764';
-import {placedPoles} from '../signal-poles.mjs?v=f7196764';
-import {roads,locations,inBuilding,roadAt,roadOptions,toWorld,random,worldContact,metersPerUnit as unit} from '../world.mjs?v=f7196764';
+import {placeTree} from './vegetation.js?v=427a1d96';
+import {hash} from './city-primitives.js?v=427a1d96';
+import {crossings} from '../street-crossings.mjs?v=427a1d96';
+import {carriagewayAt} from '../sidewalks.mjs?v=427a1d96';
+import {placedPoles} from '../signal-poles.mjs?v=427a1d96';
+import {roads,locations,inBuilding,roadAt,roadOptions,toWorld,random,worldContact,metersPerUnit as unit} from '../world.mjs?v=427a1d96';
 
 const marketApproach=toWorld(25.02960,121.55408);
 const studioEntrance=toWorld(25.04509,121.55910);

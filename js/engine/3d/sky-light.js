@@ -1,7 +1,7 @@
-import * as T from '../vendor/three.module.min.js?v=f7196764';
-import {makeEnvironment,makePanoramas} from './pbr.js?v=f7196764';
-import {createBloom} from './bloom.js?v=f7196764';
-import {random} from '../world.mjs?v=f7196764';
+import * as T from '../vendor/three.module.min.js?v=427a1d96';
+import {makeEnvironment,makePanoramas} from './pbr.js?v=427a1d96';
+import {createBloom} from './bloom.js?v=427a1d96';
+import {random} from '../world.mjs?v=427a1d96';
 
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const palettes=[

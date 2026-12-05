@@ -1,5 +1,5 @@
-import * as T from '../vendor/three.module.min.js?v=f7196764';
-import {mobileTextures} from './city-primitives.js?v=f7196764';
+import * as T from '../vendor/three.module.min.js?v=427a1d96';
+import {mobileTextures} from './city-primitives.js?v=427a1d96';
 
 export function surfaceMaps(doc,source,anisotropy,strength){
   const size=mobileTextures?256:512,canvas=doc.createElement('canvas');

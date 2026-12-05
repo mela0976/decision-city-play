@@ -1,19 +1,19 @@
 // 進入點：讀素材清單、載入引擎（真的載不到或 ?mock=1 就用假引擎）、
 // 載入內容（?fixtures=1 用假資料；真的內容讀不到時在標題畫面顯示可重試的錯誤）。
 
-import { installErrorGuard } from './game/errors.js?v=f7196764';
-import { installCrashNotice } from './game/crash-notice.js?v=f7196764';
-import { VERSION } from './game/version.js?v=f7196764';
-import { loadAssets } from './game/assets.js?v=f7196764';
-import { loadContent } from './game/content.js?v=f7196764';
-import { createStore } from './game/save.js?v=f7196764';
-import { createSound, voiceKey } from './game/sound.js?v=f7196764';
-import { Game } from './game/game.js?v=f7196764';
-import { showTitle } from './game/ui/title.js?v=f7196764';
-import { createHint } from './game/ui/hint.js?v=f7196764';
-import { hintFor } from './game/hints.js?v=f7196764';
-import { T, LANG } from './game/strings.js?v=f7196764';
-import { createBootProgress } from './game/boot-progress.js?v=f7196764';
+import { installErrorGuard } from './game/errors.js?v=427a1d96';
+import { installCrashNotice } from './game/crash-notice.js?v=427a1d96';
+import { VERSION } from './game/version.js?v=427a1d96';
+import { loadAssets } from './game/assets.js?v=427a1d96';
+import { loadContent } from './game/content.js?v=427a1d96';
+import { createStore } from './game/save.js?v=427a1d96';
+import { createSound, voiceKey } from './game/sound.js?v=427a1d96';
+import { Game } from './game/game.js?v=427a1d96';
+import { showTitle } from './game/ui/title.js?v=427a1d96';
+import { createHint } from './game/ui/hint.js?v=427a1d96';
+import { hintFor } from './game/hints.js?v=427a1d96';
+import { T, LANG } from './game/strings.js?v=427a1d96';
+import { createBootProgress } from './game/boot-progress.js?v=427a1d96';
 
 const params = new URLSearchParams(window.location.search);
 const opts = {
@@ -95,7 +95,7 @@ async function loadEngine() {
   if (!opts.mock) {
     try {
       progress.start('code');
-      const mod = await import('./engine/index.js?v=f7196764');
+      const mod = await import('./engine/index.js?v=427a1d96');
       progress.done('code');
       progress.start('city');
       const engine = await mod.createEngine({ canvas: els.canvas, minimapCanvas: els.minimap });
@@ -108,7 +108,7 @@ async function loadEngine() {
       freshCanvas('minimap');
     }
   }
-  const mock = await import('./game/dev/mock-engine.js?v=f7196764');
+  const mock = await import('./game/dev/mock-engine.js?v=427a1d96');
   const engine = await mock.createEngine({ canvas: els.canvas, minimapCanvas: els.minimap });
   progress.done('code');
   progress.done('city');
@@ -183,7 +183,7 @@ async function boot() {
     }
     if (content.source === 'fixtures') {
       // 假資料自帶一份極短的測試音，讓聲音的行為（該播、該停）在沒有正式音檔時也驗得到。
-      const { buildFixtureAudio } = await import('./game/dev/fixtures/audio.js?v=f7196764');
+      const { buildFixtureAudio } = await import('./game/dev/fixtures/audio.js?v=427a1d96');
       assets.setAudio(buildFixtureAudio(content, voiceKey));
     }
 
@@ -206,7 +206,7 @@ async function boot() {
     });
     guard.setContext(() => game.errorContext());
     if (opts.debug) {
-      const { mountDebug } = await import('./game/ui/debug.js?v=f7196764');
+      const { mountDebug } = await import('./game/ui/debug.js?v=427a1d96');
       mountDebug({ game, content });
       window.__DC_GAME__ = game;
     }

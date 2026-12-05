@@ -1,9 +1,9 @@
 import {
   civicWalkway, locations, metersPerUnit as unit, random, roadAt, roadOptions, roads, toWorld, worldContact,
-} from '../world.mjs?v=f7196764';
-import {crossingForNode} from '../street-crossings.mjs?v=f7196764';
-import {onRiversidePath} from '../riverside-bank.mjs?v=f7196764';
-import {venues,venueLocal} from '../venue-entrances.mjs?v=f7196764';
+} from '../world.mjs?v=427a1d96';
+import {crossingForNode} from '../street-crossings.mjs?v=427a1d96';
+import {onRiversidePath} from '../riverside-bank.mjs?v=427a1d96';
+import {venues,venueLocal} from '../venue-entrances.mjs?v=427a1d96';
 import landuse from '../data/xinyi-landuse.json' with {type:'json'};
 
 const tau=2*Math.PI;

@@ -1,6 +1,6 @@
-import * as T from '../vendor/three.module.min.js?v=f7196764';
-import {canvasTexture,hash} from './city-primitives.js?v=f7196764';
-import {towerStructures} from '../tower-structures.mjs?v=f7196764';
+import * as T from '../vendor/three.module.min.js?v=427a1d96';
+import {canvasTexture,hash} from './city-primitives.js?v=427a1d96';
+import {towerStructures} from '../tower-structures.mjs?v=427a1d96';
 
 const bays=32,floors=8,paneWidth=16,paneHeight=64;
 const width=bays*paneWidth,height=floors*paneHeight;

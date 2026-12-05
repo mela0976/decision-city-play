@@ -1,7 +1,7 @@
 // A24 accessible ramps and zebra paint share one canonical rectangle.
 // x/y are engine world units (east/south), dx/dy is the outward unit vector.
-import {crosswalks} from './street-crossings.mjs?v=f7196764';
-import {metersPerUnit as unit} from './world.mjs?v=f7196764';
+import {crosswalks} from './street-crossings.mjs?v=427a1d96';
+import {metersPerUnit as unit} from './world.mjs?v=427a1d96';
 
 export function crosswalkEnds(){
   return crosswalks.map(walk=>{

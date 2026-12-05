@@ -1,5 +1,5 @@
-import {colliderRadius} from './collision.mjs?v=f7196764';
-import {metersPerUnit as unit,worldContact} from './world.mjs?v=f7196764';
+import {colliderRadius} from './collision.mjs?v=427a1d96';
+import {metersPerUnit as unit,worldContact} from './world.mjs?v=427a1d96';
 
 const specs={
   scooter:{mass:180,length:1.08,width:.40,height:.65},
