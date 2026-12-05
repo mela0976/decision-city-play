@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <title>3-Minute Project Pitch | Decision City</title>
+  <meta name="description" content="A 3-minute interactive pitch for the Intelligent Decision 10th Anniversary Vibe Coding Contest: what Decision City is, why it was made, how to play, how it was vibe-coded, and a deployment and security self-review." />
+  <link rel="canonical" href="https://mela0976.github.io/decision-city-play/slides-en.html" />
+  <link rel="alternate" hreflang="zh-Hant" href="https://mela0976.github.io/decision-city-play/slides.html" />
+  <link rel="alternate" hreflang="en" href="https://mela0976.github.io/decision-city-play/slides-en.html" />
+  <link rel="alternate" hreflang="ja" href="https://mela0976.github.io/decision-city-play/slides-ja.html" />
+  <link rel="alternate" hreflang="x-default" href="https://mela0976.github.io/decision-city-play/slides.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Decision City" />
+  <meta property="og:title" content="3-Minute Project Pitch | Decision City" />
+  <meta property="og:description" content="A 3-minute interactive pitch for the Intelligent Decision 10th Anniversary Vibe Coding Contest: what Decision City is, why it was made, how to play, how it was vibe-coded, and a deployment and security self-review." />
+  <meta property="og:url" content="https://mela0976.github.io/decision-city-play/slides-en.html" />
+  <meta property="og:image" content="https://mela0976.github.io/decision-city-play/assets/img/og-slides-en.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Cover of the Decision City 3-minute pitch: the title, three highlights (9 levels, 6+1 roles, 4,836 voiced lines) and a night view of Taipei's Xinyi District" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:locale:alternate" content="zh_TW" />
+  <meta property="og:locale:alternate" content="ja_JP" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="3-Minute Project Pitch | Decision City" />
+  <meta name="twitter:description" content="A 3-minute interactive pitch for the Intelligent Decision 10th Anniversary Vibe Coding Contest: what Decision City is, why it was made, how to play, how it was vibe-coded, and a deployment and security self-review." />
+  <meta name="twitter:image" content="https://mela0976.github.io/decision-city-play/assets/img/og-slides-en.jpg" />
+  <meta name="twitter:image:alt" content="Cover of the Decision City 3-minute pitch: the title, three highlights (9 levels, 6+1 roles, 4,836 voiced lines) and a night view of Taipei's Xinyi District" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "PresentationDigitalDocument",
+  "@id": "https://mela0976.github.io/decision-city-play/slides-en.html#presentation",
+  "name": "3-Minute Project Pitch | Decision City",
+  "url": "https://mela0976.github.io/decision-city-play/slides-en.html",
+  "image": "https://mela0976.github.io/decision-city-play/assets/img/og-slides-en.jpg",
+  "description": "A 3-minute interactive pitch for the Intelligent Decision 10th Anniversary Vibe Coding Contest: what Decision City is, why it was made, how to play, how it was vibe-coded, and a deployment and security self-review.",
+  "inLanguage": "en",
+  "translationOfWork": {
+    "@id": "https://mela0976.github.io/decision-city-play/slides.html#presentation"
+  },
+  "about": {
+    "@id": "https://mela0976.github.io/decision-city-play/#game"
+  },
+  "author": {
+    "@type": "Person",
+    "@id": "https://mela0976.github.io/ai-trainer-profile/#person",
+    "name": "Cheng-Lin Tsai",
+    "alternateName": "蔡政霖",
+    "url": "https://mela0976.github.io/ai-trainer-profile/"
+  },
+  "datePublished": "2026-12-05",
+  "dateModified": "2026-12-05"
+}
+  </script>
+  <link rel="icon" type="image/png" href="assets/img/icon.png" />
+  <link rel="stylesheet" href="css/slides.css?v=a684c51e" />
+</head>
+<body>
+  <div class="deck">
+    <header class="topbar">
+      <div class="brand">
+        <span class="plate-badge">Xinyi · Songgao × Songzhi</span>
+        <span>Decision City — 3-Minute Pitch</span>
+      </div>
+      <div class="top-actions">
+        <span class="pace-pill" id="pacePill" title="Suggested 3-minute pace">00:00 / 03:00</span>
+        <button type="button" class="btn" id="timerBtn" aria-pressed="false">Start Timer</button>
+        <nav class="lang-switch" aria-label="Language">
+          <a href="slides.html" hreflang="zh-Hant" lang="zh-Hant">中</a>
+          <a href="slides-en.html" hreflang="en" lang="en" aria-current="page">EN</a>
+          <a href="slides-ja.html" hreflang="ja" lang="ja">日</a>
+        </nav>
+        <a class="btn btn-primary" href="./index.html?lang=en" target="_blank" rel="noopener">Play the Game →</a>
+      </div>
+    </header>
+
+    <main class="stage" id="stage" aria-label="Slides">
+      <!-- Slide 1: Cover -->
+      <section class="slide is-active" data-title="What It Is" data-pace="0:00–0:20" aria-hidden="false">
+        <div class="split">
+          <div style="display:grid; gap:14px;">
+            <span class="kicker">01 / 08 · 0:00–0:20 · INTELLIGENT DECISION 10TH ANNIVERSARY VIBE CODING CONTEST</span>
+            <h1>
+              Decision City
+              <span class="sub-en">An agency survival game that walks nine years of change, 2018–2026, into the tenth: The Agentic Era</span>
+            </h1>
+            <p class="lead">
+              Pick an agency role and ride a scooter through one workday in Taipei's Xinyi District in 2026, from early morning to a late-night pitch, pulling nine years of trends back to the 2026 core question: reshaping the real distance between brands and people. No install, no sign-in. Open it on a phone or a computer and play.
+            </p>
+            <div class="grid-3">
+              <div class="card card-accent">
+                <div class="stat-num">9 levels</div>
+                <div class="stat-label">9 years, 9 yearbooks, 89 side jobs, 108 quiz questions</div>
+              </div>
+              <div class="card">
+                <div class="stat-num taxi">6+1 roles</div>
+                <div class="stat-label">6 roles with their own scripts, plus Ama Mode</div>
+              </div>
+              <div class="card">
+                <div class="stat-num sunset">4,836 lines</div>
+                <div class="stat-label">Every line voiced, in Chinese, English and Japanese</div>
+              </div>
+            </div>
+            <p class="muted" style="font-size:0.86rem;">
+              Entrant: Cheng-Lin (Lewis) Tsai, DSC | Tip: <kbd>←</kbd> <kbd>→</kbd> change slides · In the game, press <kbd>G</kbd> to auto-ride
+            </p>
+          </div>
+          <div class="frame">
+            <img src="assets/img/title_key.webp" alt="Decision City key art: a rain-soaked Xinyi District street at night with a scooter rider" />
+            <div class="frame-caption">In-game key art: Xinyi District at night, 2026. The agency day starts at 08:00 on Wuxing St.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 2: Motivation -->
+      <section class="slide" data-title="Why I Made It" data-pace="0:20–0:45" aria-hidden="true">
+        <span class="kicker">02 / 08 · 0:20–0:45 · WHY I MADE IT AND THE CURATORIAL QUESTION</span>
+        <h2>Why not just the tenth year? Why turn nine years into “one workday leading to 2026”?</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>What made the books hard to read</h3>
+            <ul class="list">
+              <li><strong>Sheer volume:</strong> the nine Intelligent Decision books, 2018–2026, run to about 785 pages. Few people read them all, and fewer compare how ideas changed.</li>
+              <li><strong>Broken context:</strong> without 2018 measurement, the 2020 end of cookies and 2023 generative AI, the 2026 Agentic turn is hard to grasp.</li>
+              <li><strong>No felt experience:</strong> summaries turn into slogans. They don't let you feel the real trade-offs between budget, Brand and Client Trust.</li>
+            </ul>
+          </div>
+          <div class="card card-accent">
+            <h3>How the game curates it</h3>
+            <ul class="list">
+              <li><strong>Nine years in one day:</strong> from an 08:30 MRT billboard (2018) to a 21:00 overtime night in the Agentic Era (2026), collecting nine pages for tonight's pitch.</li>
+              <li><strong>Every choice has a cost:</strong> no free points. After each three-way choice, “From the Book” shows the reasoning and the original chapter.</li>
+              <li><strong>A deep dive into year ten:</strong> all 22 articles of the 2026 book: 2 in main level 9 and 20 across 10 side jobs. After the ending, “Year Select” lets you replay to catch up.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="cue">
+          <strong>The curatorial angle:</strong> the 2026 theme, reshaping the real distance between brands and people, isn't a stand-alone slogan. It is the question at the end of nine years of marketing tech. By living nine years in one day, players can follow that line in 15–25 minutes.
+        </div>
+      </section>
+
+      <!-- Slide 3: Content Curation -->
+      <section class="slide" data-title="Content Curation" data-pace="0:45–1:15" aria-hidden="true">
+        <span class="kicker">03 / 08 · 0:45–1:15 · READING EXPERIENCE AND CONTENT CURATION (40%)</span>
+        <h2>Every scene traces back to the source: idea, article and author, all checkable</h2>
+        <div class="card" style="padding:10px 16px;">
+          <table class="key-table tight" style="font-size:0.84rem;">
+            <thead>
+              <tr>
+                <th scope="col" style="width:28%;">Idea in the book</th>
+                <th scope="col" style="width:38%;">Agency–client conflict in the game</th>
+                <th scope="col" style="width:34%;">Source (article · author)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Fine-tune AI digital twins on CCS survey data and <strong>simulate before you decide</strong>. Good for early exploration, not a replacement for real research. New categories missing from the data are where it misses most.</td>
+                <td rowspan="2" style="border-left:1px solid var(--line); border-right:1px solid var(--line);">
+                  <strong>Side job “Keep One of Three New Flavors”</strong><br />
+                  A bubble-tea client picks one of three new flavors tomorrow morning. A full survey takes a month, and almost nobody in the data has tried anything like sparkling gooseberry.
+                  <ul class="list" style="font-size:0.82rem; gap:3px; margin-top:6px;">
+                    <li>Decide on simulation alone: Sales up, Trust down, and sparkling gooseberry misses after launch</li>
+                    <li>Simulate to cut one, then test the other two with real people in store the next day: Trust up, Brand up</li>
+                    <li>Wait a month for the full survey: a rival launches first</li>
+                  </ul>
+                </td>
+                <td>2026 Model 1 “[Special Feature] People Model: Turning Consumer Research into a Conversation You Can Start Anytime”<br /><span class="muted">Dentsu Intelligence: Bass Chen (Head of Think Tank), Chiao Sun (Data Scientist), Chingping Kao (Insight &amp; Analysis Manager)</span></td>
+              </tr>
+              <tr>
+                <td>The biggest cost of market research has quietly shifted from the research itself to the waiting.</td>
+                <td>Intro 2 “The Agentic Era: The Real Distance Between Brands and People”<br /><span class="muted">Freda Shao, Chief Strategy &amp; Innovation Officer, dentsu</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="grid-3">
+          <div class="card card-accent">
+            <h3>All 22 articles of the 2026 book, fully mapped</h3>
+            <p class="muted" style="font-size:0.86rem;">
+              Intro 2, People 9, Model 5, AI 6, each with section, page and author title. All 108 questions cite their chapter. The <strong>“2026 Judge's Guide”</strong> at the top right of the title screen lists the 22 articles, offers <strong>“Play the 2026 Chapter”</strong> in one click and opens the <strong>“Nine-Year Yearbook”</strong>, with no need to finish the first eight years.
+            </p>
+          </div>
+          <div class="card">
+            <h3>Six roles, different trade-offs in the same meeting</h3>
+            <p class="muted" style="font-size:0.86rem;">
+              Account Executive, Strategic Planner, Media Planner, Creative, Data Analyst and CX &amp; E-com Consultant each have their own script and bonus. Four meters, Brand, Sales, Client Trust and Burnout, give every choice a short- and long-term cost.
+            </p>
+          </div>
+          <div class="card card-warm">
+            <h3>Ama Mode: the 2026 theme in person</h3>
+            <p class="muted" style="font-size:0.86rem;">
+              Type <kbd>AMA</kbd> on the title screen, or pray three times at the Earth God Shrine, to unlock it. When AI optimizes everything to the average, Ama stands for the everyday Taiwanese warmth an algorithm can't replace: the scarcer the real thing, the more it's worth.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 4: Controls & Gameplay -->
+      <section class="slide" data-title="How to Play" data-pace="1:15–1:45" aria-hidden="true">
+        <span class="kicker">04 / 08 · 1:15–1:45 · ONBOARDING AND CONTROLS (READ IT ALL, NO SKILL NEEDED)</span>
+        <h2>A 60-second tutorial plus one-key auto-ride (<kbd>G</kbd>): weak drivers can still read every page</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Basic controls (keyboard / touch)</h3>
+            <table class="key-table">
+              <thead>
+                <tr>
+                  <th scope="col">Action</th>
+                  <th scope="col">Keyboard</th>
+                  <th scope="col">Touch</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Move and steer</strong></td>
+                  <td><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> or <kbd>WASD</kbd></td>
+                  <td>Joystick, bottom left</td>
+                </tr>
+                <tr>
+                  <td><strong>Action</strong></td>
+                  <td><kbd>Space</kbd> / <kbd>Enter</kbd> / <kbd>E</kbd></td>
+                  <td>Big action button, bottom right</td>
+                </tr>
+                <tr>
+                  <td><strong>Auto-Ride</strong></td>
+                  <td><kbd>G</kbd> (follows the road network to the task)</td>
+                  <td>Small button next to Action</td>
+                </tr>
+                <tr>
+                  <td><strong>Get on/off · Walk</strong></td>
+                  <td><kbd>F</kbd> (you also get off when you stop at a door)</td>
+                  <td>Vehicle / walk toggle</td>
+                </tr>
+                <tr>
+                  <td><strong>Flying EV</strong></td>
+                  <td><kbd>T</kbd> (take off and cruise over traffic)</td>
+                  <td>Flying EV button</td>
+                </tr>
+                <tr>
+                  <td><strong>Big map / Menu</strong></td>
+                  <td><kbd>M</kbd> big map · <kbd>Esc</kbd> menu</td>
+                  <td>Tap the minimap · tap ☰</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div style="display:grid; gap:12px;">
+            <div class="card card-accent">
+              <h3>Two ways to play: read at ease, or ride yourself</h3>
+              <ul class="list">
+                <li><strong>One-key Auto-Ride (<kbd>G</kbd>):</strong> don't want to find the way? Press <kbd>G</kbd> and the game follows the real road network to the next task's door, leaving your time for reading and deciding.</li>
+                <li><strong>Extra rewards for riding:</strong> ride a timed trip yourself for an <strong>On-time bonus (Client Trust +2 to +3)</strong>. Ride past glowing <strong>✦ Ideas</strong> to add them to the pitch appendix (every 5 give Brand +1).</li>
+              </ul>
+            </div>
+            <div class="card card-warn">
+              <h3>Never stuck, and three languages on the fly</h3>
+              <ul class="list">
+                <li>A <strong>60-second tutorial on the way to the Morning Meeting</strong>. Crashes only slow you down, and the menu always has <strong>“Back to the Road”</strong>.</li>
+                <li><strong>Chinese, English and Japanese</strong> switch anytime, with separate volume controls, “Tonight's Pitch” (the yearbook gallery) and a downloadable ending card.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 5: Vibe Coding Architecture -->
+      <section class="slide" data-title="Vibe Coding" data-pace="1:45–2:15" aria-hidden="true">
+        <span class="kicker">05 / 08 · 1:45–2:15 · VIBE CODING EXECUTION (30%)</span>
+        <h2>A spec-first, multi-agent factory: an AI collaboration method others can reuse</h2>
+        <div class="grid-4">
+          <div class="card card-accent">
+            <div class="stat-num">Step 0–1</div>
+            <h3>Read, then lock contracts</h3>
+            <p class="muted" style="font-size:0.84rem;">
+              Nine Claude subagents split the nine books into digests and a 108-question bank. <code>PRD.md</code> and <code>CONTRACTS.md</code> lock the data and engine interfaces.
+            </p>
+          </div>
+          <div class="card">
+            <div class="stat-num taxi">A · Engine</div>
+            <h3>Codex builds the 3D city</h3>
+            <p class="muted" style="font-size:0.84rem;">
+              Three.js on the real Xinyi road network from OpenStreetMap: lane directions, traffic lights, two-way crosswalks, a minimap, day, night and rain, Flying EV navigation and a 2D fallback.
+            </p>
+          </div>
+          <div class="card">
+            <div class="stat-num">B+C · Game</div>
+            <h3>Claude builds the systems</h3>
+            <p class="muted" style="font-size:0.84rem;">
+              A plain ES Modules state machine, a script per role, 89 side jobs, a Canvas Good-Morning Card maker, Web Audio sound and an accessible responsive UI.
+            </p>
+          </div>
+          <div class="card card-warm">
+            <div class="stat-num sunset">D · Media</div>
+            <h3>Multimodal AI assets</h3>
+            <p class="muted" style="font-size:0.84rem;">
+              <code>gpt-image 2.6</code> for photoreal stills and vehicles, <code>Higgsfield</code> for 6 cutscene videos, <code>Gemini TTS</code> and <code>VoAI</code> for 4,836 voice lines in three languages.
+            </p>
+          </div>
+        </div>
+        <div class="card">
+          <p style="font-size:0.9rem;">
+            <strong>What others can reuse:</strong> ① the four agents write to strictly separate folders, so parallel work never collides; ② the game layer first runs on <code>mock-engine.js</code>, then plugs into the real 3D engine; ③ <code>validate.py</code> and automated evidence (<code>tests/evidence/</code>) check 6 roles × 9 tasks × 3 languages and small-screen layouts.
+          </p>
+        </div>
+      </section>
+
+      <!-- Slide 6: Build Journey -->
+      <section class="slide" data-title="Build Journey" data-pace="2:15–2:40" aria-hidden="true">
+        <span class="kicker">06 / 08 · 2:15–2:40 · BUILD JOURNEY: WHAT WENT WRONG AND HOW I ADJUSTED</span>
+        <h2>From a first-draft 2D demo to a 3D product that runs smoothly for 20 minutes on real phones</h2>
+        <div class="grid-3">
+          <div class="card">
+            <h3>Pivot 1: look and local texture</h3>
+            <p class="muted" style="font-size:0.86rem;">
+              The first version used illustrations and a top-down 2D view. I rebuilt it as <strong>cinematic photoreal stills and a third-person 3D Xinyi</strong>, with everyday Taiwanese textures (terrazzo, small tiles, post-office-green street signs, iron window grilles) instead of a generic tech template.
+            </p>
+          </div>
+          <div class="card card-accent">
+            <h3>Pivot 2: closing the gaps before launch</h3>
+            <p class="muted" style="font-size:0.86rem;">
+              I asked why players leave in the first minute: steering became <strong>relative to the rider</strong>, a 60-second Morning Meeting tutorial was added, and every door got collision. On 4G the title shows at 2.5 s, role select at 9.5 s, and <strong>you're riding at about 12 s</strong> (three runs, 11.9–12.4 s). Side-job voice loads only when needed.
+            </p>
+          </div>
+          <div class="card card-warn">
+            <h3>Pivot 3: debugging on real devices</h3>
+            <p class="muted" style="font-size:0.86rem;">
+              Restored 763 junction arrows and 1,254 signal poles, fixed car auto-ride routing, Flying EV cruising and its prompts in three languages, and clipped foreign-language text on small screens. Reusing objects in the collision layer cut temporary allocation to ~270 MB per 5 s: stable, without a rewrite.
+            </p>
+          </div>
+        </div>
+        <div class="cue">
+          <strong>What I learned:</strong> the hard part of vibe coding isn't the first draft. It's using contracts, automated test evidence (<code>tests/evidence/</code>) and real playtests to remove, round after round, the details that stop players.
+        </div>
+      </section>
+
+      <!-- Slide 7: Deployment & Security -->
+      <section class="slide" data-title="Deployment and Security" data-pace="2:40–3:00" aria-hidden="true">
+        <span class="kicker">07 / 08 · 2:40–3:00 · DEPLOYMENT AND SECURITY SELF-REVIEW (15%)</span>
+        <h2>Fully static, no backend, private and public repos kept apart, with a full security self-review</h2>
+        <div class="grid-3">
+          <div class="card card-accent">
+            <h3>1. Where it lives, and why</h3>
+            <ul class="list">
+              <li><strong>Static hosting on GitHub Pages:</strong> <code>mela0976.github.io/decision-city-play/</code></li>
+              <li><strong>No bundler, no external CDN:</strong> plain HTML, CSS and ES Modules. Three.js and the Draco decoder are self-hosted on the same site. No server to maintain; open the URL and play.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>2. No backend, clear privacy limits</h3>
+            <ul class="list">
+              <li><strong>No backend, no database:</strong> no sign-up, no login wall, no third-party tracking (analytics).</li>
+              <li><strong>Saves stay on the device:</strong> progress, language and sound settings live only in the player's own <code>localStorage</code>. No personal data is collected.</li>
+            </ul>
+          </div>
+          <div class="card card-warn">
+            <h3>3. Security and copyright checks</h3>
+            <ul class="list">
+              <li><strong>Two repos, strictly separated:</strong> yearbook PDFs, InDesign files and <code>_source/</code> stay in the private repo. <code>publish.sh</code> syncs only runtime static files to the public one.</li>
+              <li><strong>No embedded keys:</strong> voice is pre-recorded static MP3 (zero LLM API calls from the browser). Before every push, the publish script scans for keys such as <code>AIza...</code> and checks for client secrets or passwords.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 8: Closing -->
+      <section class="slide" data-title="Try It Live" data-pace="3:00 wrap-up" aria-hidden="true">
+        <div class="split">
+          <div style="display:grid; gap:14px;">
+            <span class="kicker">08 / 08 · Q&amp;A · A 3-MINUTE ROUTE FOR JUDGES</span>
+            <h2>Nine years in one day, and it still comes back to human judgment and warmth</h2>
+            <p class="lead">
+              Try it now on your phone or computer. Suggested route for judges: ① open the <strong>“2026 Judge's Guide”</strong> at the top right of the title screen for the 22 sources and the “Nine-Year Yearbook”, or go straight to “Play the 2026 Chapter” → ② or press Start, pick any role, and after the Morning Meeting press <kbd>G</kbd> to auto-ride through a level and its “From the Book” notes → ③ back on the title screen, type <kbd>AMA</kbd> to call up Ama Mode.
+            </p>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <a class="btn btn-primary" href="./index.html?lang=en" target="_blank" rel="noopener">Enter Decision City →</a>
+              <button type="button" class="btn" id="restartDeckBtn">Back to Slide 1</button>
+            </div>
+            <div class="card" style="font-size:0.86rem;">
+              <p><strong>Play:</strong> <code>https://mela0976.github.io/decision-city-play/</code></p>
+              <p><strong>Contact:</strong> Cheng-Lin (Lewis) Tsai, DSC | <code>lewis.tsai@dentsu.com</code></p>
+            </div>
+          </div>
+          <div class="frame">
+            <img src="assets/img/loc_client_hq.webp" alt="A client's headquarters in a Xinyi District skyscraper at night" />
+            <div class="frame-caption">Client HQ at Taipei Wun-Zero-Wun: the tools keep changing, but a person still sits behind the wheel and decides</div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footerbar">
+      <nav class="dots" id="dots" aria-label="Slide navigation"></nav>
+      <div class="nav-group">
+        <button type="button" class="btn" id="prevBtn">← Previous</button>
+        <span class="slide-counter" id="counter">1 / 8</span>
+        <button type="button" class="btn btn-primary" id="nextBtn">Next →</button>
+      </div>
+    </footer>
+  </div>
+
+  <p class="sr-only" id="liveAnnouncer" aria-live="polite"></p>
+
+  <script src="js/slides.js?v=a684c51e" defer></script>
+</body>
+</html>

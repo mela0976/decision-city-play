@@ -1,4 +1,4 @@
-import * as T from '../vendor/three.module.min.js?v=9041b5b8';
+import * as T from '../vendor/three.module.min.js?v=a684c51e';
 
 export function canvasTexture(doc,w,h,paint) {
   const canvas=doc.createElement('canvas');

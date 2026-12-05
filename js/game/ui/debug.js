@@ -1,7 +1,7 @@
 // 除錯面板：網址帶 ?debug=1 才會出現。驗收用：設數值、跳任務、看結局、開關阿嬤模組。
 
-import { h } from '../dom.js?v=9041b5b8';
-import { T, METER_IDS, METER_NAMES } from '../strings.js?v=9041b5b8';
+import { h } from '../dom.js?v=a684c51e';
+import { T, METER_IDS, METER_NAMES } from '../strings.js?v=a684c51e';
 
 export function mountDebug({ game, content }) {
   const inputs = Object.fromEntries(

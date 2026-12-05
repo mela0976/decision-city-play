@@ -1,7 +1,7 @@
-import {byId,civicWalkway,metersPerUnit as unit,random,roadAt,roads,toWorld,worldContact} from './world.mjs?v=9041b5b8';
-import {obstructsEntrance} from './actor-entrances.mjs?v=9041b5b8';
-import {occupancy} from './collision.mjs?v=9041b5b8';
-import {riversideCycleways} from './3d/terrain.js?v=9041b5b8';
+import {byId,civicWalkway,metersPerUnit as unit,random,roadAt,roads,toWorld,worldContact} from './world.mjs?v=a684c51e';
+import {obstructsEntrance} from './actor-entrances.mjs?v=a684c51e';
+import {occupancy} from './collision.mjs?v=a684c51e';
+import {riversideCycleways} from './3d/terrain.js?v=a684c51e';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)*unit;
 

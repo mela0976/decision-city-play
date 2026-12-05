@@ -1,4 +1,4 @@
-import {metersPerUnit as unit} from './world.mjs?v=9041b5b8';
+import {metersPerUnit as unit} from './world.mjs?v=a684c51e';
 
 const cell=48;
 export const radius={rider:1.03/unit,foot:.29/unit,scooter:1.02/unit,car:2.45/unit,truck:2.9/unit};

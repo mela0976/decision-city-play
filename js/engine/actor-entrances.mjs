@@ -1,6 +1,6 @@
 // Reserve the marker and three metres across the approaches from the surrounding streets.
-import {locations,metersPerUnit as unit,roadAt} from './world.mjs?v=9041b5b8';
-import {officePoint} from './office-entrance.mjs?v=9041b5b8';
+import {locations,metersPerUnit as unit,roadAt} from './world.mjs?v=a684c51e';
+import {officePoint} from './office-entrance.mjs?v=a684c51e';
 
 export const locationRadius=84; // world units, shared with location:enter
 const halfWidth=1.5/unit,extent=24/unit;

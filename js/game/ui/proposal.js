@@ -1,9 +1,9 @@
 // 「今晚的提案」：每過一關拿到一頁。每頁是那一年的一句答案（slide 標題）、年鑑的三個重點與一句話；
 // 還沒拿到的是空白頁。阿嬤線累積夠了，最後多一頁阿嬤的那一句。
 
-import { h, fill, arrowFocus } from '../dom.js?v=9041b5b8';
-import { T } from '../strings.js?v=9041b5b8';
-import { chapterCite } from './cite.js?v=9041b5b8';
+import { h, fill, arrowFocus } from '../dom.js?v=a684c51e';
+import { T } from '../strings.js?v=a684c51e';
+import { chapterCite } from './cite.js?v=a684c51e';
 
 /**
  * pages：[{ no, year, title, points, quote, source, owned, grandma }]

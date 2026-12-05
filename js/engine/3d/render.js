@@ -1,20 +1,20 @@
-import {nearOfficeDoor,officePoint,officeDoor} from '../office-entrance.mjs?v=9041b5b8';
-import {createSkyLight,drawAtmosphereOverlay} from './sky-light.js?v=9041b5b8';
-import * as T from '../vendor/three.module.min.js?v=9041b5b8';
-import {mobileTextures} from './city-primitives.js?v=9041b5b8'; // 手機降級
-import {drawCockpit} from '../car-cockpit.js?v=9041b5b8'; // A26
-import {createMapRenderer,drawTouch,surface} from '../overlay.js?v=9041b5b8';
-import {placeLabel,landmarkLabel,playerLabel,uiLabel} from '../labels.mjs?v=9041b5b8'; // i18n
-import {buildings,landmarks,locations,scooterSpeed,toWorld,roads,civicWalkway} from '../world.mjs?v=9041b5b8';
-import {createActors} from './actors.js?v=9041b5b8';
-import {homeTruck} from '../fixtures.mjs?v=9041b5b8';
-import {streetCrowds} from '../crowds.mjs?v=9041b5b8';
-import {xinyiBusBay} from './street-life.js?v=9041b5b8';
-import {createFarCity} from './far-city.js?v=9041b5b8'; // A20 far-city
-import {createOsmCity} from './osm-city.js?v=9041b5b8';
-import {drain,later,release,releaseAfter,setUploader} from './idle-work.js?v=9041b5b8'; // P2 perf
-import {metersPerUnit as unit} from '../world.mjs?v=9041b5b8';
-import {cameraFraction,cameraObstacles,planFlyover,streetSkylineView} from './camera.js?v=9041b5b8';
+import {nearOfficeDoor,officePoint,officeDoor} from '../office-entrance.mjs?v=a684c51e';
+import {createSkyLight,drawAtmosphereOverlay} from './sky-light.js?v=a684c51e';
+import * as T from '../vendor/three.module.min.js?v=a684c51e';
+import {mobileTextures} from './city-primitives.js?v=a684c51e'; // 手機降級
+import {drawCockpit} from '../car-cockpit.js?v=a684c51e'; // A26
+import {createMapRenderer,drawTouch,surface} from '../overlay.js?v=a684c51e';
+import {placeLabel,landmarkLabel,playerLabel,uiLabel} from '../labels.mjs?v=a684c51e'; // i18n
+import {buildings,landmarks,locations,scooterSpeed,toWorld,roads,civicWalkway} from '../world.mjs?v=a684c51e';
+import {createActors} from './actors.js?v=a684c51e';
+import {homeTruck} from '../fixtures.mjs?v=a684c51e';
+import {streetCrowds} from '../crowds.mjs?v=a684c51e';
+import {xinyiBusBay} from './street-life.js?v=a684c51e';
+import {createFarCity} from './far-city.js?v=a684c51e'; // A20 far-city
+import {createOsmCity} from './osm-city.js?v=a684c51e';
+import {drain,later,release,releaseAfter,setUploader} from './idle-work.js?v=a684c51e'; // P2 perf
+import {metersPerUnit as unit} from '../world.mjs?v=a684c51e';
+import {cameraFraction,cameraObstacles,planFlyover,streetSkylineView} from './camera.js?v=a684c51e';
 
 const officeBuilding=buildings.find(b=>b.shape==='office');
 const xinyiView=toWorld(25.03291,121.56645);
