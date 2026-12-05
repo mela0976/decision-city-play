@@ -1,15 +1,15 @@
-import * as T from '../vendor/three.module.min.js?v=a684c51e';
-import {metersPerUnit as unit,locations,toWorld,elevatedRoofs} from '../world.mjs?v=a684c51e';
-import {towerSkywalks} from './buildings-tower.js?v=a684c51e'; // A23 towers
-import {addFactoryFront,addPondWalk} from './songshan-heritage.js?v=a684c51e';
-import {addTemple} from './temple-court.js?v=a684c51e';
-export {placeTempleCourt} from './temple-court.js?v=a684c51e';
-import {buildLandmark} from './xinyi.js?v=a684c51e';
-import {placeEntrance} from './frontage.js?v=a684c51e';
-import {venues} from '../venue-entrances.mjs?v=a684c51e'; // A27
-import {createOfficeDoor} from './office-door.js?v=a684c51e';
-import {placeLocationDressing} from './location-dressing.js?v=a684c51e';
-import {shapes,matrix,color} from './city-primitives.js?v=a684c51e';
+import * as T from '../vendor/three.module.min.js?v=b00ff6bb';
+import {metersPerUnit as unit,locations,toWorld,elevatedRoofs} from '../world.mjs?v=b00ff6bb';
+import {towerSkywalks} from './buildings-tower.js?v=b00ff6bb'; // A23 towers
+import {addFactoryFront,addPondWalk} from './songshan-heritage.js?v=b00ff6bb';
+import {addTemple} from './temple-court.js?v=b00ff6bb';
+export {placeTempleCourt} from './temple-court.js?v=b00ff6bb';
+import {buildLandmark} from './xinyi.js?v=b00ff6bb';
+import {placeEntrance} from './frontage.js?v=b00ff6bb';
+import {venues} from '../venue-entrances.mjs?v=b00ff6bb'; // A27
+import {createOfficeDoor} from './office-door.js?v=b00ff6bb';
+import {placeLocationDressing} from './location-dressing.js?v=b00ff6bb';
+import {shapes,matrix,color} from './city-primitives.js?v=b00ff6bb';
 
 const landmarkShapes={...shapes,spireTier:new T.CylinderGeometry(Math.SQRT1_2,.56,1,4,1,false,Math.PI/4)};
 

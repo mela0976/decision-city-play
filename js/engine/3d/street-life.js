@@ -1,2 +1,2 @@
-export {placeStreetLife,xinyiBusBay} from './furniture.js?v=a684c51e';
-export {placeTree} from './vegetation.js?v=a684c51e';
+export {placeStreetLife,xinyiBusBay} from './furniture.js?v=b00ff6bb';
+export {placeTree} from './vegetation.js?v=b00ff6bb';

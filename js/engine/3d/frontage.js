@@ -1,10 +1,10 @@
-import {placeVenueFront} from './venue-fronts.js?v=a684c51e'; // A27
-import {courtPlanters,courtPoint,entranceHeaders} from '../entry-courts.mjs?v=a684c51e'; // A23 night: visible entrances
-import {placeTree} from './vegetation.js?v=a684c51e';
-import {placeOfficeReception} from './office-door.js?v=a684c51e'; // A23 landmarks2
-import {surfaceAt} from '../sidewalks.mjs?v=a684c51e';
-import {placeStudioEntrance} from './songshan-heritage.js?v=a684c51e'; // A23 landmarks2
-import {inBuilding,roadAt,toWorld,metersPerUnit as unit} from '../world.mjs?v=a684c51e';
+import {placeVenueFront} from './venue-fronts.js?v=b00ff6bb'; // A27
+import {courtPlanters,courtPoint,entranceHeaders} from '../entry-courts.mjs?v=b00ff6bb'; // A23 night: visible entrances
+import {placeTree} from './vegetation.js?v=b00ff6bb';
+import {placeOfficeReception} from './office-door.js?v=b00ff6bb'; // A23 landmarks2
+import {surfaceAt} from '../sidewalks.mjs?v=b00ff6bb';
+import {placeStudioEntrance} from './songshan-heritage.js?v=b00ff6bb'; // A23 landmarks2
+import {inBuilding,roadAt,toWorld,metersPerUnit as unit} from '../world.mjs?v=b00ff6bb';
 // Facades are visual detail only. OSM remains authoritative for building collisions.
 const shops=['牛肉麵','茶飲','五金','藥局','早餐','鐘錶','機車行','便當','自助洗衣','文具'];
 const plates=['#426352','#963f37','#76513b','#36556b','#a57a39'];

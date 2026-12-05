@@ -1,7 +1,7 @@
-import {createMapRenderer,drawTouch} from '../overlay.js?v=a684c51e';
-import {createWindshield} from './windshield.js?v=a684c51e'; // A26
-import {placeLabel,uiLabel} from '../labels.mjs?v=a684c51e'; // i18n
-import { buildings, byId, columns, height, locations, random, river, roads, rows, water, width } from '../world.mjs?v=a684c51e';
+import {createMapRenderer,drawTouch} from '../overlay.js?v=b00ff6bb';
+import {createWindshield} from './windshield.js?v=b00ff6bb'; // A26
+import {placeLabel,uiLabel} from '../labels.mjs?v=b00ff6bb'; // i18n
+import { buildings, byId, columns, height, locations, random, river, roads, rows, water, width } from '../world.mjs?v=b00ff6bb';
 
 const ink='#242b30';
 const paper='#fff2cd';

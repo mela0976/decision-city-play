@@ -1,11 +1,11 @@
-import * as T from '../vendor/three.module.min.js?v=a684c51e';
-import {buildings,roadAt,metersPerUnit as unit} from '../world.mjs?v=a684c51e';
-import {placeFrontage,placeRoof} from './frontage.js?v=a684c51e';
-import {hash} from './city-primitives.js?v=a684c51e';
-import {commercialDistrict} from '../neon-districts.mjs?v=a684c51e';
-import {addApartmentRoof,oldFacade} from './buildings-old.js?v=a684c51e';
-import {isTowerBlock} from '../tower-structures.mjs?v=a684c51e'; // A23 towers
-import {podiumFace,shellHeight,towerFacade} from './buildings-tower.js?v=a684c51e'; // A23 towers
+import * as T from '../vendor/three.module.min.js?v=b00ff6bb';
+import {buildings,roadAt,metersPerUnit as unit} from '../world.mjs?v=b00ff6bb';
+import {placeFrontage,placeRoof} from './frontage.js?v=b00ff6bb';
+import {hash} from './city-primitives.js?v=b00ff6bb';
+import {commercialDistrict} from '../neon-districts.mjs?v=b00ff6bb';
+import {addApartmentRoof,oldFacade} from './buildings-old.js?v=b00ff6bb';
+import {isTowerBlock} from '../tower-structures.mjs?v=b00ff6bb'; // A23 towers
+import {podiumFace,shellHeight,towerFacade} from './buildings-tower.js?v=b00ff6bb'; // A23 towers
 
 // The two mapped Songshan warehouses and the preservation block at Four Four South Village.
 const historicFootprints=new Map([[228920407,'studio'],[228920409,'studio'],[441377762,'village'],[1131522120,'museum']]);

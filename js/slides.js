@@ -32,6 +32,7 @@
   const timerBtn = document.getElementById('timerBtn');
   const restartDeckBtn = document.getElementById('restartDeckBtn');
   const announcer = document.getElementById('liveAnnouncer');
+  const langLinks = Array.from(document.querySelectorAll('.lang-switch a'));
 
   let index = 0;
   let timerId = null;
@@ -76,6 +77,8 @@
     }
     announcer.textContent = t.announce(index + 1, slides.length, activeSlide.dataset.title || '');
     history.replaceState(null, '', `#slide-${index + 1}`);
+    // 切換語言時停在同一頁
+    langLinks.forEach((link) => { link.hash = `slide-${index + 1}`; });
   }
 
   prevBtn.addEventListener('click', () => go(index - 1));

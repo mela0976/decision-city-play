@@ -3,9 +3,9 @@
 // showMessages 一則一則顯示對方的訊息；最後一則可以帶回覆選項（數字鍵或點選）。
 // 有語音時：一般的訊息出現就播；voiceMessage 為真（阿嬤）則做成語音訊息——播放鍵加波形條，點了才播，文字照樣顯示。
 
-import { h, interaction, arrowFocus } from '../dom.js?v=a684c51e';
-import { T } from '../strings.js?v=a684c51e';
-import { icon } from './icons.js?v=a684c51e';
+import { h, interaction, arrowFocus } from '../dom.js?v=b00ff6bb';
+import { T } from '../strings.js?v=b00ff6bb';
+import { icon } from './icons.js?v=b00ff6bb';
 
 export function avatarFor(contact, assets) {
   if (contact.portrait) return h('span', { class: 'avatar' }, assets.art(contact.portrait, { kind: 'square' }));

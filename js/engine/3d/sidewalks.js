@@ -1,7 +1,7 @@
-import {paving,pavingHeight,pavingPoint,curbWidth,fillets,surfaceAt} from '../sidewalks.mjs?v=a684c51e';
-import {metersPerUnit as unit} from '../world.mjs?v=a684c51e';
+import {paving,pavingHeight,pavingPoint,curbWidth,fillets,surfaceAt} from '../sidewalks.mjs?v=b00ff6bb';
+import {metersPerUnit as unit} from '../world.mjs?v=b00ff6bb';
 
-import {subtractConvex,subtractRectangle} from '../paving-geometry.mjs?v=a684c51e';
+import {subtractConvex,subtractRectangle} from '../paving-geometry.mjs?v=b00ff6bb';
 
 // P2 perf：同樣的切割順序與三角化，只是改用迴圈、不再每步建立閉包與展開陣列；送進 buffer 的參數逐位元相同。
 const cornerUv=[[0,0],[0,0],[0,0],[0,0]];

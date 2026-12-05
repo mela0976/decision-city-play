@@ -1,6 +1,6 @@
-import * as T from '../vendor/three.module.min.js?v=a684c51e';
-import {GLTFLoader} from '../vendor/three-examples/loaders/GLTFLoader.js?v=a684c51e';
-import {DRACOLoader} from '../vendor/three-examples/loaders/DRACOLoader.js?v=a684c51e';
+import * as T from '../vendor/three.module.min.js?v=b00ff6bb';
+import {GLTFLoader} from '../vendor/three-examples/loaders/GLTFLoader.js?v=b00ff6bb';
+import {DRACOLoader} from '../vendor/three-examples/loaders/DRACOLoader.js?v=b00ff6bb';
 
 const optionalVehicles={garbage_truck:6.5,bus:12};
 const catalog={

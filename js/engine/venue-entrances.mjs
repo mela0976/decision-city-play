@@ -1,6 +1,6 @@
 // A27. All dimensions are metres, relative to the mapped road stop.
 // Positive side follows the facade, positive depth runs from the street into the lobby.
-import {byId,metersPerUnit as unit} from './world.mjs?v=a684c51e';
+import {byId,metersPerUnit as unit} from './world.mjs?v=b00ff6bb';
 
 const plans = {
   // [side, threshold depth, frontage width, clear opening, canopy height]

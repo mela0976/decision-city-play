@@ -3,9 +3,9 @@
 // The renderer and fixtures.mjs both call placeLocationDressing with the same arguments,
 // so every box or cylinder that reaches walking height is also a collider.
 // Flat paving goes through the optional `paving` batch and never blocks movement.
-import {metersPerUnit as unit,roadAt,inBuilding} from '../world.mjs?v=a684c51e';
-import {riversideBank,promenade} from '../riverside-bank.mjs?v=a684c51e';
-import {placeTree} from './vegetation.js?v=a684c51e';
+import {metersPerUnit as unit,roadAt,inBuilding} from '../world.mjs?v=b00ff6bb';
+import {riversideBank,promenade} from '../riverside-bank.mjs?v=b00ff6bb';
+import {placeTree} from './vegetation.js?v=b00ff6bb';
 
 // Local frame shared with placeEntrance: u runs along the street, d away from it.
 function frame(p){

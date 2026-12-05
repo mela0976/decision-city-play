@@ -1,8 +1,8 @@
 // 素材清單：讀 assets/manifest.json；清單讀不到、key 不在清單、或檔案載入失敗，都記進 missing，
 // 用到時由 .art 的色塊替代畫面頂著，流程不會停。
 
-import { h } from './dom.js?v=a684c51e';
-import { ENGINE_MODULES, ENGINE_DATA } from './engine-preload.js?v=a684c51e';
+import { h } from './dom.js?v=b00ff6bb';
+import { ENGINE_MODULES, ENGINE_DATA } from './engine-preload.js?v=b00ff6bb';
 
 function toneOf(key) {
   let sum = 0;
@@ -143,7 +143,7 @@ export async function loadAssets() {
     let worker = null;
     const waiting = new Map();
     try {
-      worker = new Worker(new URL('./prefetch-worker.js?v=a684c51e', import.meta.url));
+      worker = new Worker(new URL('./prefetch-worker.js?v=b00ff6bb', import.meta.url));
       worker.onmessage = ({ data }) => { waiting.get(data)?.(); waiting.delete(data); };
       worker.onerror = () => { for (const done of waiting.values()) done(); waiting.clear(); };
     } catch {
