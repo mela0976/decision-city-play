@@ -1,7 +1,7 @@
-import * as T from '../vendor/three.module.min.js?v=6c297b92';
-import {water,riverWidthMeters,width,height,metersPerUnit as unit,roadAt,wuxingBounds,toWorld} from '../world.mjs?v=6c297b92';
-import {createBasin} from './basin.js?v=6c297b92';
-import {canvasTexture,hash,matrix,color,shapes} from './city-primitives.js?v=6c297b92';
+import * as T from '../vendor/three.module.min.js?v=9041b5b8';
+import {water,riverWidthMeters,width,height,metersPerUnit as unit,roadAt,wuxingBounds,toWorld} from '../world.mjs?v=9041b5b8';
+import {createBasin} from './basin.js?v=9041b5b8';
+import {canvasTexture,hash,matrix,color,shapes} from './city-primitives.js?v=9041b5b8';
 import landuse from '../data/xinyi-landuse.json' with { type:'json' };
 
 export const riversideCycleways=[ // A23 actors share the rendered OSM cycle paths.

@@ -1,23 +1,23 @@
-import {carLength,carWidth,carParking,carTerrain,narrowLane,forwardCarSpace} from './drive-car.mjs?v=6c297b92'; // A26
-import {carriagewayAt,curbContact,laneTouchdown,pedestrianEntrance,surfaceAt} from './sidewalks.mjs?v=6c297b92'; // A24
-import {towerBlocksHop} from './tower-structures.mjs?v=6c297b92'; // A23 towers: test aerial clearance only
-import {venues,venuePoint,activeVenue,atVenueMouth} from './venue-entrances.mjs?v=6c297b92'; // A27
-import {nearOfficeDoor,officeDoor,officeLeaf} from './office-entrance.mjs?v=6c297b92';
-import {createFeaturedTraffic} from './featured-traffic.mjs?v=6c297b92'; // A22 featured traffic
-import {createImpact,impactTarget} from './impact.mjs?v=6c297b92';
-import {eveningPlazaWalks,marketColliders,nightMarketOpen} from './night-market.mjs?v=6c297b92'; // A23 night
-import {fixtureColliders} from './fixtures.mjs?v=6c297b92';
-import {neonDistrict} from './neon-districts.mjs?v=6c297b92'; // A22 shopping-street foot traffic
-import {entranceWindows,locationRadius,obstructsEntrance} from './actor-entrances.mjs?v=6c297b92';
-import {districtWalks,pedestrianTarget,walkScheduled} from './actor-streets.mjs?v=6c297b92';
-import {streetCrowds} from './crowds.mjs?v=6c297b92';
-import {occupancy,radius,colliderRadius,sweep} from './collision.mjs?v=6c297b92';
-import {crossings,crossingForNode,signalGroup,signalState,junctionById,gateAhead,waitSeconds} from './street-crossings.mjs?v=6c297b92';
-import { blocked, byId, inBuilding, buildingHeightAt, worldContact, toWorld, locations, metersPerUnit, nearestOnRoad, roadAt, random, scooterSpeed,roadNodes,roadOptions,roads } from './world.mjs?v=6c297b92';
-import {planRide,aroundObstacle,rightLane,rideLength,rideCruiseSpeed,ridePace,timedCruise} from './navigation.js?v=6c297b92';
-import {planFlight} from './flight-path.mjs?v=6c297b92';
-import { touchControls } from './overlay.js?v=6c297b92';
-import {setLabels,placeLabel} from './labels.mjs?v=6c297b92'; // i18n
+import {carLength,carWidth,carParking,carTerrain,narrowLane,forwardCarSpace} from './drive-car.mjs?v=9041b5b8'; // A26
+import {carriagewayAt,curbContact,laneTouchdown,pedestrianEntrance,surfaceAt} from './sidewalks.mjs?v=9041b5b8'; // A24
+import {towerBlocksHop} from './tower-structures.mjs?v=9041b5b8'; // A23 towers: test aerial clearance only
+import {venues,venuePoint,activeVenue,atVenueMouth} from './venue-entrances.mjs?v=9041b5b8'; // A27
+import {nearOfficeDoor,officeDoor,officeLeaf} from './office-entrance.mjs?v=9041b5b8';
+import {createFeaturedTraffic} from './featured-traffic.mjs?v=9041b5b8'; // A22 featured traffic
+import {createImpact,impactTarget} from './impact.mjs?v=9041b5b8';
+import {eveningPlazaWalks,marketColliders,nightMarketOpen} from './night-market.mjs?v=9041b5b8'; // A23 night
+import {fixtureColliders} from './fixtures.mjs?v=9041b5b8';
+import {neonDistrict} from './neon-districts.mjs?v=9041b5b8'; // A22 shopping-street foot traffic
+import {entranceWindows,locationRadius,obstructsEntrance} from './actor-entrances.mjs?v=9041b5b8';
+import {districtWalks,pedestrianTarget,walkScheduled} from './actor-streets.mjs?v=9041b5b8';
+import {streetCrowds} from './crowds.mjs?v=9041b5b8';
+import {occupancy,radius,colliderRadius,sweep} from './collision.mjs?v=9041b5b8';
+import {crossings,crossingForNode,signalGroup,signalState,junctionById,gateAhead,waitSeconds} from './street-crossings.mjs?v=9041b5b8';
+import { blocked, byId, inBuilding, buildingHeightAt, worldContact, toWorld, locations, metersPerUnit, nearestOnRoad, roadAt, random, scooterSpeed,roadNodes,roadOptions,roads } from './world.mjs?v=9041b5b8';
+import {planRide,aroundObstacle,rightLane,rideLength,rideCruiseSpeed,ridePace,timedCruise} from './navigation.js?v=9041b5b8';
+import {planFlight} from './flight-path.mjs?v=9041b5b8';
+import { touchControls } from './overlay.js?v=9041b5b8';
+import {setLabels,placeLabel} from './labels.mjs?v=9041b5b8'; // i18n
 
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const angleDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));

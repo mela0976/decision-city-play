@@ -1,10 +1,10 @@
-import * as T from '../vendor/three.module.min.js?v=6c297b92';
-import {inWuxing,metersPerUnit as unit} from '../world.mjs?v=6c297b92';
-import {visitWuxingArcades} from '../wuxing-arcades.mjs?v=6c297b92';
-import {neonDistrict} from '../neon-districts.mjs?v=6c297b92';
-import {urbanInfill} from '../infill.mjs?v=6c297b92';
-import {placeTree} from './vegetation.js?v=6c297b92';
-import {canvasTexture,hash} from './city-primitives.js?v=6c297b92';
+import * as T from '../vendor/three.module.min.js?v=9041b5b8';
+import {inWuxing,metersPerUnit as unit} from '../world.mjs?v=9041b5b8';
+import {visitWuxingArcades} from '../wuxing-arcades.mjs?v=9041b5b8';
+import {neonDistrict} from '../neon-districts.mjs?v=9041b5b8';
+import {urbanInfill} from '../infill.mjs?v=9041b5b8';
+import {placeTree} from './vegetation.js?v=9041b5b8';
+import {canvasTexture,hash} from './city-primitives.js?v=9041b5b8';
 
 const wallSwatches=['#dcb795','#decfaf','#c5c8c2','#bbc9b3','#cfab9c','#c2b5ae'];
 const apartmentMaterials=['old','oldB','oldC'];
