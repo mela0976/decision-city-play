@@ -1,6 +1,6 @@
 // A23 alleys. Distances in metres. The same street-facing bays supply the roof, posts and fixture colliders.
-import {buildings,inWuxing,locations,metersPerUnit as unit,random,roadAt,inBuilding} from './world.mjs?v=b00ff6bb';
-import {urbanInfill} from './infill.mjs?v=b00ff6bb';
+import {buildings,inWuxing,locations,metersPerUnit as unit,random,roadAt,inBuilding} from './world.mjs?v=3501bbea';
+import {urbanInfill} from './infill.mjs?v=3501bbea';
 
 let cached;
 export function wuxingArcades(){ // A24 shared arcade deck footprints

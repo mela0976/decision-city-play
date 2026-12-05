@@ -7,7 +7,7 @@ import {
 	Loader,
 	LinearSRGBColorSpace,
 	SRGBColorSpace
-} from '../../three.module.min.js?v=b00ff6bb';
+} from '../../three.module.min.js?v=3501bbea';
 
 const _taskCache = new WeakMap();
 

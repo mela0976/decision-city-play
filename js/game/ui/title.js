@@ -1,9 +1,9 @@
 // 標題畫面：主視覺滿版，標誌是一支直式霓虹招牌；開始／繼續／年鑑。
 // 輸入阿嬤代碼（grandma.json 的 unlock.titleCode）或連點標誌七下會呼叫 onSecret。
 
-import { h, arrowFocus } from '../dom.js?v=b00ff6bb';
-import { T, ZH_T } from '../strings.js?v=b00ff6bb';
-import { langSwitch } from './lang-switch.js?v=b00ff6bb';
+import { h, arrowFocus } from '../dom.js?v=3501bbea';
+import { T, ZH_T } from '../strings.js?v=3501bbea';
+import { langSwitch } from './lang-switch.js?v=3501bbea';
 
 const TAPS_NEEDED = 7;
 const TAP_WINDOW_MS = 4000;

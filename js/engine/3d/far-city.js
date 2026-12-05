@@ -1,12 +1,12 @@
-import * as T from '../vendor/three.module.min.js?v=b00ff6bb';
-import {mobileTextures} from './city-primitives.js?v=b00ff6bb';
+import * as T from '../vendor/three.module.min.js?v=3501bbea';
+import {mobileTextures} from './city-primitives.js?v=3501bbea';
 import data from '../data/far-city.json' with {type:'json'};
-import {buildings,toWorld,roadAt,width as worldWidth,height as worldDepth,metersPerUnit as unit} from '../world.mjs?v=b00ff6bb';
-import {isTowerBlock} from '../tower-structures.mjs?v=b00ff6bb'; // A23 towers
-import {shellHeight,towerFacade} from './buildings-tower.js?v=b00ff6bb'; // A23 towers
-import {oldFacade} from './buildings-old.js?v=b00ff6bb';
-import {hash} from './city-primitives.js?v=b00ff6bb';
-import {urbanInfill} from '../infill.mjs?v=b00ff6bb';
+import {buildings,toWorld,roadAt,width as worldWidth,height as worldDepth,metersPerUnit as unit} from '../world.mjs?v=3501bbea';
+import {isTowerBlock} from '../tower-structures.mjs?v=3501bbea'; // A23 towers
+import {shellHeight,towerFacade} from './buildings-tower.js?v=3501bbea'; // A23 towers
+import {oldFacade} from './buildings-old.js?v=3501bbea';
+import {hash} from './city-primitives.js?v=3501bbea';
+import {urbanInfill} from '../infill.mjs?v=3501bbea';
 
 const origin=toWorld(...data.origin),ox=origin.x*unit,oz=origin.y*unit;
 function unpack(row,start=0){

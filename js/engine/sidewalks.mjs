@@ -1,9 +1,9 @@
-import {subtractConvex,subtractRectangle} from './paving-geometry.mjs?v=b00ff6bb';
-import {wuxingArcades} from './wuxing-arcades.mjs?v=b00ff6bb'; // A24
+import {subtractConvex,subtractRectangle} from './paving-geometry.mjs?v=3501bbea';
+import {wuxingArcades} from './wuxing-arcades.mjs?v=3501bbea'; // A24
 // All geometry here is in metres (x east, z south). World queries take simulation units.
-import {buildings, inWuxing, inBuilding, metersPerUnit as unit, oldStreetDistrict, roadAt, roadNodes, roads, toGeo, worldContact} from './world.mjs?v=b00ff6bb';
-import {urbanInfill} from './infill.mjs?v=b00ff6bb';
-import {crosswalkEnds} from './crosswalks.mjs?v=b00ff6bb';
+import {buildings, inWuxing, inBuilding, metersPerUnit as unit, oldStreetDistrict, roadAt, roadNodes, roads, toGeo, worldContact} from './world.mjs?v=3501bbea';
+import {urbanInfill} from './infill.mjs?v=3501bbea';
+import {crosswalkEnds} from './crosswalks.mjs?v=3501bbea';
 
 const cells = new Map(), asphalt = new Map();
 export const fillets=[]; // A25 rounded kerb corners

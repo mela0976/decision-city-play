@@ -1,7 +1,7 @@
-import {obstructsEntrance} from './actor-entrances.mjs?v=b00ff6bb'; // A23 actors
-import {occupancy,radius} from './collision.mjs?v=b00ff6bb'; // A23 actors test the actual oriented pavement fixtures.
-import {fixtureColliders} from './fixtures.mjs?v=b00ff6bb';
-import {byId,random,metersPerUnit as unit,roadAt,roads,worldContact} from './world.mjs?v=b00ff6bb';
+import {obstructsEntrance} from './actor-entrances.mjs?v=3501bbea'; // A23 actors
+import {occupancy,radius} from './collision.mjs?v=3501bbea'; // A23 actors test the actual oriented pavement fixtures.
+import {fixtureColliders} from './fixtures.mjs?v=3501bbea';
+import {byId,random,metersPerUnit as unit,roadAt,roads,worldContact} from './world.mjs?v=3501bbea';
 
 // A23 actors: fixed neighbours use distinct pavement pockets, headings and stable identities.
 const neighbours={

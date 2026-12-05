@@ -2,10 +2,10 @@
 //   序幕、每個任務開場的「那一年的台灣網路」、任務之後的過場（提案入手、真心話被打斷、搭檔與阿嬤的訊息）、收工時的兩種結尾。
 // 這裡只管流程；文字全部來自內容檔，畫面在 ui/phone.js、ui/feed.js、ui/interlude.js。
 
-import { showMessages } from './ui/phone.js?v=b00ff6bb';
-import { playFeed } from './ui/feed.js?v=b00ff6bb';
-import { showSlide, runSincere } from './ui/interlude.js?v=b00ff6bb';
-import { T, LANG } from './strings.js?v=b00ff6bb';
+import { showMessages } from './ui/phone.js?v=3501bbea';
+import { playFeed } from './ui/feed.js?v=3501bbea';
+import { showSlide, runSincere } from './ui/interlude.js?v=3501bbea';
+import { T, LANG } from './strings.js?v=3501bbea';
 
 // 序幕在吳興街租屋處；清單裡沒有那張圖就退回開場海報
 const PROLOGUE_SCENE = 'loc_home';

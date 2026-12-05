@@ -27,7 +27,7 @@
   <link rel="alternate" hreflang="en" href="https://mela0976.github.io/decision-city-play/?lang=en">
   <link rel="alternate" hreflang="ja" href="https://mela0976.github.io/decision-city-play/?lang=ja">
   <link rel="alternate" hreflang="x-default" href="https://mela0976.github.io/decision-city-play/">
-  <!-- 結構化資料：遊戲本體（作品簡報在 slides.html，兩邊用 @id 互相連結） -->
+  <!-- 結構化資料：遊戲本體（作品簡報三語版 slides.html、slides-en.html、slides-ja.html，兩邊用 @id 互相連結） -->
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -98,9 +98,11 @@
   },
   "datePublished": "2026-11-20",
   "dateModified": "2026-12-05",
-  "subjectOf": {
-    "@id": "https://mela0976.github.io/decision-city-play/slides.html#presentation"
-  }
+  "subjectOf": [
+    { "@id": "https://mela0976.github.io/decision-city-play/slides.html#presentation" },
+    { "@id": "https://mela0976.github.io/decision-city-play/slides-en.html#presentation" },
+    { "@id": "https://mela0976.github.io/decision-city-play/slides-ja.html#presentation" }
+  ]
 }
   </script>
   <link rel="icon" type="image/png" href="assets/img/icon.png">
@@ -108,14 +110,14 @@
   <!-- 標題主視覺最先抓：不然會排在引擎預載的地圖資料（約 830KB）後面，4G 上標題慢 1 秒；依方向只抓需要的那張 -->
   <link rel="preload" as="image" href="assets/img/portrait/title_key.webp" media="(orientation: portrait) and (max-width: 900px)" fetchpriority="high">
   <link rel="preload" as="image" href="assets/img/title_key.webp" media="not ((orientation: portrait) and (max-width: 900px))" fetchpriority="high">
-  <link rel="stylesheet" href="css/base.css?v=b00ff6bb">
-  <link rel="stylesheet" href="css/screens.css?v=b00ff6bb">
-  <link rel="stylesheet" href="css/play.css?v=b00ff6bb">
-  <link rel="stylesheet" href="css/panels.css?v=b00ff6bb">
-  <link rel="stylesheet" href="css/story.css?v=b00ff6bb">
-  <link rel="stylesheet" href="css/side.css?v=b00ff6bb">
-  <link rel="stylesheet" href="css/mobile.css?v=b00ff6bb">
-  <script type="module" src="js/main.js?v=b00ff6bb"></script>
+  <link rel="stylesheet" href="css/base.css?v=3501bbea">
+  <link rel="stylesheet" href="css/screens.css?v=3501bbea">
+  <link rel="stylesheet" href="css/play.css?v=3501bbea">
+  <link rel="stylesheet" href="css/panels.css?v=3501bbea">
+  <link rel="stylesheet" href="css/story.css?v=3501bbea">
+  <link rel="stylesheet" href="css/side.css?v=3501bbea">
+  <link rel="stylesheet" href="css/mobile.css?v=3501bbea">
+  <script type="module" src="js/main.js?v=3501bbea"></script>
 </head>
 <body>
   <main id="stage" data-phase="boot">
