@@ -1,7 +1,12 @@
 // 下方提示列的內容：依目前狀態與輸入方式（鍵盤或觸控）決定。
 // 回傳 { task, parts }；parts 每段是 { keys: [鍵帽…], text }。
+//
+// 原則：提示列只寫「版面本身看不出來」的事。
+// - 鍵盤：畫面上的按鈕看不出要按哪個鍵，所以列出鍵帽；畫面已經寫明的事（這是任務卡、在跟誰說話）不再重複一塊牌子。
+// - 觸控：按鈕就在畫面上，「點一下 繼續」這類字不寫；只留看不出來的狀態（紅燈停等、動搖桿取消、右下動作鈕現在會做什麼）。
+// 沒東西可寫時提示列整列收掉，底部那一列高度還給畫面。
 
-import { T, KEY, HINT } from './strings.js?v=3501bbea';
+import { T, KEY, HINT } from './strings.js?v=13a65466';
 
 // A24 the engine publishes wait transitions on its canvas before refreshing the ride hint.
 let waitingForSignal=false;
@@ -18,6 +23,9 @@ const curbNotes = { parked: T.curbParked, road: T.curbRoad, walk: T.curbWalk, //
 export const curbHint = kind => curbNotes[kind] ?? T.curbRoad;
 const say = (text) => part([], text);
 const numbers = (count) => Array.from({ length: count }, (_, i) => String(i + 1));
+const NONE = { task: '', parts: [] };
+/** 只有鍵盤需要的提示：觸控時整列不顯示。 */
+const keysOnly = (touch, parts) => (touch ? NONE : { task: '', parts });
 
 // 引擎在建築門口給的 enter：targetId 是地點本身（例如 office、targetName「富幫 A25」），不是某個任務標記
 const isPlaceDoor = (context) => !!context.targetName && (context.entrance || context.targetId === 'office');
@@ -26,30 +34,30 @@ export function hintFor(state, mode) {
   const touch = mode === 'touch';
   switch (state?.kind) {
     case 'title':
-      return { task: '', parts: touch ? [say(`${HINT.tap} ${HINT.start}`)] : [part(KEY.action, state.canContinue ? HINT.resume : HINT.start)] };
+      return keysOnly(touch, [part(KEY.action, state.canContinue ? HINT.resume : HINT.start)]);
     case 'years':
       // 只有結果卡（還沒破關、從評審速覽直接玩 2026）：唯一能做的是回標題
-      if (state.resultOnly) return { task: '', parts: touch ? [say(`${HINT.tap} ${T.backToTitle}`)] : [part(KEY.action, T.backToTitle)] };
-      return { task: touch ? '' : HINT.pickYear, parts: touch ? [say(HINT.tapYear)] : [part([KEY.left, KEY.right], HINT.select), part(KEY.action, HINT.confirm)] };
+      if (state.resultOnly) return keysOnly(touch, [part(KEY.action, T.backToTitle)]);
+      return keysOnly(touch, [part([KEY.left, KEY.right], HINT.select), part(KEY.action, HINT.confirm)]);
     case 'error':
-      return { task: '', parts: touch ? [say(`${HINT.tap} ${HINT.retry}`)] : [part(KEY.action, HINT.retry)] };
+      return keysOnly(touch, [part(KEY.action, HINT.retry)]);
     case 'roles':
-      return {
-        task: HINT.pickRole,
-        parts: touch ? [say(`${HINT.swipe} ${HINT.switchRole}`), say(HINT.tapConfirm)] : [part([KEY.left, KEY.right], HINT.switchRole), part(KEY.action, HINT.thisOne)],
-      };
+      return keysOnly(touch, [part([KEY.left, KEY.right], HINT.switchRole), part(KEY.action, HINT.thisOne)]);
     case 'ride': {
-      const task = !state.place ? '' : state.arrived ? HINT.arrived(state.place) : HINT.goTo(state.place);
-      if (state.auto) return { task, parts: [say(waitingForSignal?HINT.signalWait:T.autoRiding), say(touch ? HINT.cancelTouch : HINT.cancelKeyboard)] };
+      // 觸控：要去哪裡已經寫在 HUD 的任務牌上，這裡只在到了的時候說一聲。鍵盤版的提示列夠寬，照舊寫「前往 某地」
+      const task = !state.place ? '' : state.arrived ? HINT.arrived(state.place) : touch ? '' : HINT.goTo(state.place);
+      if (state.auto) return { task, parts: touch ? [...(waitingForSignal ? [say(HINT.signalWait)] : []), say(HINT.cancelTouch)] : [say(waitingForSignal ? HINT.signalWait : T.autoRiding), say(HINT.cancelKeyboard)] };
       // goto 步驟一開始先提醒可以自動前往
-      if (state.remindAuto) return { task, parts: touch ? [say(HINT.tapAuto), say(`${HINT.stick} ${HINT.move}`)] : [part(KEY.auto, T.autoRide), part(KEY.arrows, HINT.move)] };
+      if (state.remindAuto) return { task, parts: touch ? [say(HINT.tapAuto)] : [part(KEY.auto, T.autoRide), part(KEY.arrows, HINT.move)] };
       const context = state.context;
       if (context?.action) {
         const what = context.action === 'drive' ? T.carTake : state.work ? state.work : context.action === 'talk' && context.targetName ? HINT.talkTo(context.targetName) : context.action === 'enter' ? (isPlaceDoor(context) ? HINT.enterPlace(context.targetName) : HINT.enterMission) : HINT.interact; // A26
-        return { task, parts: [touch ? say(`${HINT.tapAction} ${what}`) : part(KEY.action, what)] };
+        // 觸控：右下那顆動作鈕現在會做的事
+        return { task, parts: [touch ? say(what) : part(KEY.action, what)] };
       }
+      // 觸控：搖桿、自動前往鈕、車型鈕都在畫面上，不另外寫
+      if (touch) return { task, parts: [] };
       // A22 featured vehicle hint
-      if (touch) return { task, parts: state.canAuto ? [say(`${HINT.stick} ${HINT.move}`), say(HINT.tapAuto), part('T', HINT.flyCar)] : [say(`${HINT.stick} ${HINT.move}`), part('T', HINT.flyCar)] };
       const move = part(KEY.arrows, HINT.move);
       const auto = part(KEY.auto, T.autoRide);
       const map = part(KEY.map, HINT.map);
@@ -61,41 +69,38 @@ export function hintFor(state, mode) {
       return { task, parts: state.canAuto ? [move, auto, map, tesla] : [move, map, tesla] };
     }
     case 'card':
-      return { task: HINT.newMission, parts: touch ? [say(`${HINT.tap} ${T.acceptMission}`)] : [part(KEY.action, T.acceptMission), part(KEY.esc, HINT.menu)] };
+      return keysOnly(touch, [part(KEY.action, T.acceptMission), part(KEY.esc, HINT.menu)]);
     case 'pick':
-      return { task: state.place || '', parts: touch ? [say(HINT.tapOption)] : [part(numbers(Math.min(state.count || 2, 9)), HINT.select), part(KEY.arrows, HINT.move), part(KEY.action, HINT.confirm)] };
+      return keysOnly(touch, [part(numbers(Math.min(state.count || 2, 9)), HINT.select), part(KEY.arrows, HINT.move), part(KEY.action, HINT.confirm)]);
     case 'place':
-      return { task: state.place ? HINT.goTo(state.place) : '', parts: touch ? [say(`${HINT.tap} ${T.depart}`)] : [part(KEY.action, T.depart), part(KEY.esc, HINT.menu)] };
+      return keysOnly(touch, [part(KEY.action, T.depart), part(KEY.esc, HINT.menu)]);
     case 'dialogue':
       // 序幕與收尾還沒有（或已經沒有）選單可開，就不提 Esc
-      return { task: state.speaker ? HINT.talkTo(state.speaker) : '', parts: touch ? [say(`${HINT.tap} ${HINT.next}`)] : state.menu === false ? [part(KEY.action, HINT.next)] : [part(KEY.action, HINT.next), part(KEY.esc, HINT.menu)] };
+      return keysOnly(touch, state.menu === false ? [part(KEY.action, HINT.next)] : [part(KEY.action, HINT.next), part(KEY.esc, HINT.menu)]);
     case 'choice':
-      return { task: HINT.choose, parts: touch ? [say(HINT.tapOption)] : [part(numbers(state.count || 3), HINT.select), part(KEY.arrows, HINT.move), part(KEY.action, HINT.confirm)] };
-    case 'result':
-      return { task: HINT.seeResult, parts: touch ? [say(`${HINT.tap} ${HINT.next}`)] : [part(KEY.action, HINT.next)] };
+      return keysOnly(touch, [part(numbers(state.count || 3), HINT.select), part(KEY.arrows, HINT.move), part(KEY.action, HINT.confirm)]);
     case 'quiz':
-      return { task: HINT.answer, parts: touch ? [say(HINT.tapAnswer)] : [part(numbers(state.count || 4), HINT.select), part(KEY.arrows, HINT.move), part(KEY.action, HINT.confirm)] };
+      return keysOnly(touch, [part(numbers(state.count || 4), HINT.select), part(KEY.arrows, HINT.move), part(KEY.action, HINT.confirm)]);
+    case 'result':
     case 'quiz-result':
-      return { task: HINT.seeExplain, parts: touch ? [say(`${HINT.tap} ${HINT.next}`)] : [part(KEY.action, HINT.next)] };
     case 'clear':
-      return { task: HINT.missionDone, parts: touch ? [say(`${HINT.tap} ${HINT.next}`)] : [part(KEY.action, HINT.next)] };
-    case 'cutscene':
-      return { task: '', parts: touch ? [say(`${HINT.tap} ${HINT.skip}`)] : [part(KEY.action, HINT.skip)] };
-    case 'flyover':
-      return { task: state.place || '', parts: touch ? [say(`${HINT.tapAction} ${HINT.skip}`)] : [part(KEY.action, HINT.skip)] };
-    case 'feed':
-      return { task: '', parts: touch ? [say(`${HINT.tapScreen} ${HINT.nextPost}`)] : [part(KEY.action, HINT.skip)] };
-    case 'slide':
-      return { task: T.slidePage(state.page || ''), parts: touch ? [say(`${HINT.tap} ${HINT.keepSlide}`)] : [part(KEY.action, HINT.keepSlide)] };
     case 'message':
-      return { task: [T.messages, state.name].filter(Boolean).join('　'), parts: touch ? [say(`${HINT.tap} ${HINT.next}`)] : [part(KEY.action, HINT.next)] };
+      return keysOnly(touch, [part(KEY.action, HINT.next)]);
+    case 'cutscene':
+    case 'feed':
+      return keysOnly(touch, [part(KEY.action, HINT.skip)]);
+    case 'flyover':
+      // 空拍沒有自己的按鈕：地名與「怎麼跳過」都寫在這裡
+      return { task: state.place || '', parts: touch ? [say(`${HINT.tapAction} ${HINT.skip}`)] : [part(KEY.action, HINT.skip)] };
+    case 'slide':
+      return keysOnly(touch, [part(KEY.action, HINT.keepSlide)]);
     case 'reply':
-      return { task: HINT.reply, parts: touch ? [say(HINT.tapReply)] : [part(numbers(state.count || 3), HINT.replyKeys), part(KEY.arrows, HINT.move), part(KEY.action, HINT.confirm)] };
+      return keysOnly(touch, [part(numbers(state.count || 3), HINT.replyKeys), part(KEY.arrows, HINT.move), part(KEY.action, HINT.confirm)]);
     case 'ask':
-      return { task: state.title || '', parts: touch ? [say(`${HINT.tap} ${T.takeBasket}`)] : [part(KEY.action, T.takeBasket)] };
+      return keysOnly(touch, [part(KEY.action, T.takeBasket)]);
     case 'ending':
-      return { task: HINT.dayOver, parts: touch ? [say(`${HINT.tap} ${T.playAgain}`)] : [part(KEY.action, T.playAgain)] };
+      return keysOnly(touch, [part(KEY.action, T.playAgain)]);
     default:
-      return { task: '', parts: [] };
+      return NONE;
   }
 }

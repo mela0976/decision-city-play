@@ -2,8 +2,8 @@
 // 九個年份各一張卡：年份、那一年的主線、完成與否、支線做了幾件。挑一年就單獨重玩那一年的主線，可以順便補支線。
 // 重玩結束回到這裡，最上面一張小結果卡。
 
-import { h, arrowFocus } from '../dom.js?v=3501bbea';
-import { T, METER_IDS, METER_NAMES } from '../strings.js?v=3501bbea';
+import { h, arrowFocus, lazyArt, releaseArt } from '../dom.js?v=13a65466';
+import { T, METER_IDS, METER_NAMES } from '../strings.js?v=13a65466';
 
 const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '±0');
 
@@ -40,7 +40,7 @@ export function showYearSelect({ screen, assets, years, result = null, onPick, o
       h(
         'button',
         { type: 'button', class: `year-card${item.done ? ' is-done' : ''}`, dataset: { year: String(item.year) }, 'aria-label': `${item.year}　${item.title}　${item.done ? T.replay.done : T.replay.notDone}　${T.replay.sides(item.sidesDone, item.sidesTotal)}`, onClick: () => onPick(item.year) },
-        assets.art(item.splash, { kind: 'cover', className: 'year-art' }),
+        lazyArt(assets.art(item.splash, { kind: 'cover', className: 'year-art' })),
         h('span', { class: 'year-no', text: String(item.year) }),
         h('strong', { class: 'year-title', text: item.title }),
         h('span', { class: 'year-meta' }, h('span', { class: `year-state${item.done ? ' is-done' : ''}`, text: item.done ? '✓' : '—', 'aria-hidden': 'true' }), h('span', { text: T.replay.sides(item.sidesDone, item.sidesTotal) })),
@@ -71,6 +71,7 @@ export function showYearSelect({ screen, assets, years, result = null, onPick, o
   return {
     destroy() {
       root.remove();
+      releaseArt(assets, root);
     },
   };
 }

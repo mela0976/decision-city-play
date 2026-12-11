@@ -50,7 +50,7 @@
   background-size: var(--tex-tile-size);
   border: 1px solid var(--line);
   border-radius: 3px;
-  backdrop-filter: blur(10px);
+  backdrop-filter: var(--glass);
 }
 
 .hud-id {
@@ -77,7 +77,7 @@
 }
 
 #hud-role {
-  font-size: 0.82rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
   color: var(--muted);
   white-space: nowrap;
@@ -93,7 +93,7 @@
 
 .hud-meters {
   display: grid;
-  grid-template-columns: repeat(4, minmax(4.4rem, 5.6rem));
+  grid-template-columns: repeat(4, minmax(max-content, 5.6rem));
   gap: 0 0.9rem;
   block-size: 3.5rem;
   align-content: center;
@@ -103,13 +103,14 @@
 .hud-meters li {
   position: relative;
   display: grid;
+  min-inline-size: 4.4rem;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   column-gap: 0.3rem;
 }
 
 .hud-meters .m-name {
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -139,7 +140,7 @@
   background: var(--panel-solid);
   border: 1px solid currentColor;
   font-style: normal;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -189,7 +190,7 @@
 
 #hud-task-hint {
   font-size: 1rem;
-  color: rgb(255 255 255 / 0.86);
+  color: rgb(255 255 255 / 0.92);
 }
 
 .hud-timer {
@@ -202,8 +203,8 @@
 }
 
 .hud-timer.is-urgent {
-  border-color: var(--red);
-  background: var(--red);
+  border-color: var(--red-solid);
+  background: var(--red-solid);
   color: #fff;
 }
 
@@ -234,7 +235,7 @@
 
 .hud-corner .btn {
   background: var(--panel);
-  backdrop-filter: blur(10px);
+  backdrop-filter: var(--glass);
 }
 
 .hud-map {
@@ -266,7 +267,7 @@
   align-items: center;
   gap: 0.5rem;
   flex: none;
-  max-inline-size: 50%;
+  max-inline-size: calc(100% - 5rem);
   min-inline-size: var(--tap);
   padding-inline: 0.8rem;
   border: 0;
@@ -316,9 +317,11 @@
   }
 }
 
-/* 選單開著時跑馬燈與劇照的推近都停住 */
-body:has(dialog[open]) .radio-ticker.is-rolling #radio-text,
-body:has(dialog[open]) .scene-art img {
+/* 選單開著時跑馬燈與劇照的推近都停住。
+   body 上的 data-sheet（有面板開著）與 data-phase 由 dom.js 的 mirrorStage 寫上去；原本這幾條是 body:has(dialog[open])，
+   :has() 掛在 body 上時整份文件任何地方增減節點都要重新核對一次，面板開關一輪有四分之一的時間花在這上面 */
+body[data-sheet] .radio-ticker.is-rolling #radio-text,
+body[data-sheet] .scene-art img {
   animation-play-state: paused;
 }
 
@@ -361,7 +364,7 @@ body:has(dialog[open]) .scene-art img {
   }
 
   .hud-meters .m-name {
-    font-size: 0.76rem;
+    font-size: var(--fs-xs);
     overflow: visible;
   }
 
@@ -395,7 +398,7 @@ body:has(dialog[open]) .scene-art img {
   }
 
   .hud-meters .m-name {
-    font-size: 0.76rem;
+    font-size: var(--fs-xs);
     overflow: visible;
   }
 
@@ -409,12 +412,12 @@ body:has(dialog[open]) .scene-art img {
     max-inline-size: 75%;
     gap: 0.4rem;
     padding-inline: 0.55rem;
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
   }
 
   .radio-ticker {
     padding-inline: 0.5rem;
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
   }
 
   .hud-who {
@@ -422,127 +425,7 @@ body:has(dialog[open]) .scene-art img {
   }
 }
 
-/* ── 下方提示列：永遠在底部置中，左段是要做什麼（一塊小路名牌）、右段是能按什麼 ── */
-
-#stage {
-  --hint-h: 2.5rem;
-  --actions-b: env(safe-area-inset-bottom);
-}
-
-#stage[data-hint="off"] {
-  --hint-h: 0rem;
-}
-
-#hint {
-  position: absolute;
-  z-index: 7;
-  inset-block-end: var(--bottom);
-  inset-inline-start: 50%;
-  translate: -50% 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.2rem 0.8rem;
-  inline-size: max-content;
-  max-inline-size: calc(100% - 2 * var(--edge));
-  min-block-size: var(--hint-h);
-  margin: 0;
-  padding: 0.25rem 0.8rem;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: var(--panel);
-  backdrop-filter: blur(8px);
-  font-size: 1rem;
-  line-height: 1.35;
-  color: var(--muted);
-  text-align: center;
-  pointer-events: none;
-  transform-origin: 50% 100%;
-}
-
-#hint-task {
-  padding: 0.05em 0.6em;
-  border-radius: 3px;
-  background: var(--post);
-  color: #fff;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.85);
-}
-
-#hint-keys,
-.hint-part {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.15rem 0.35rem;
-}
-
-#hint-keys {
-  gap: 0.15rem 0.55rem;
-}
-
-.hint-sep {
-  opacity: 0.6;
-}
-
-/* 城市畫面（含空拍）：左下與右下兩個角落是地圖資料來源的標註，提示列只待在中間 */
-#stage[data-phase="play"]:not([data-scene]) #hint {
-  max-inline-size: calc(100% - 2 * var(--attr-w) - 1rem);
-}
-
-/* 觸控時下方兩角還有引擎的搖桿與按鈕，再讓寬一點 */
-#stage[data-phase="play"][data-input="touch"]:not([data-scene]) #hint {
-  max-inline-size: calc(100% - max(24rem, 2 * var(--attr-w) + 1rem));
-}
-
-/* 中間放不下時（視窗不夠寬），整列往上移到標註之上；觸控再移到搖桿之上 */
-@media (max-width: 1100px) {
-  #stage[data-phase="play"]:not([data-scene]) #hint {
-    inset-block-end: calc(var(--bottom) + var(--attr-h));
-    max-inline-size: calc(100% - 2 * var(--edge));
-  }
-
-  #stage[data-phase="play"][data-input="touch"]:not([data-scene]) #hint {
-    inset-block-end: calc(var(--bottom) + max(7.4rem, 126px));
-    max-inline-size: calc(100% - 2 * var(--edge));
-  }
-}
-
-/* 劇照期間提示列落在下方黑邊裡，不擋字幕 */
-#stage[data-scene="on"] #hint {
-  inset-block-end: calc(env(safe-area-inset-bottom) + (var(--bar) - var(--hint-h)) / 2);
-  max-inline-size: calc(100% - 36rem);
-  border-color: transparent;
-  background: none;
-  backdrop-filter: none;
-}
-
-/* 窄螢幕：黑邊加高成兩列，上列放按鈕、下列放提示（提示可能排成兩行） */
-@media (max-width: 1100px) {
-  #stage {
-    --bar-b: calc(var(--bar) + var(--hint-h) + env(safe-area-inset-bottom));
-    --actions-b: calc(var(--hint-h) + env(safe-area-inset-bottom));
-  }
-
-  #stage[data-scene="on"] #hint {
-    inset-block-end: env(safe-area-inset-bottom);
-    max-inline-size: calc(100% - 2 * var(--edge));
-  }
-}
-
-/* 直向手機：提示常常要排成兩行，先把高度留好；標題與結局的提示只有一行 */
-@media (max-width: 620px) {
-  #stage:not([data-hint="off"]) {
-    --hint-h: 4.4rem;
-  }
-
-  #stage:is([data-phase="title"], [data-phase="ending"]):not([data-hint="off"]) {
-    --hint-h: 2.5rem;
-  }
-}
+/* 提示列的基本樣式（位置、留給它的那一列高度 --hint-h）在 base.css：標題畫面一開始就用得到。這裡只放進遊戲後才有的閃動。 */
 
 /* 第一次進城市、或 goto 步驟開始時，放大閃一下 */
 #hint.is-flash {
@@ -550,9 +433,23 @@ body:has(dialog[open]) .scene-art img {
   color: var(--text);
 }
 
+/* 第六輪記憶體：放大與光暈拆成兩段動畫，都只動 scale／opacity，交給合成器做。
+   原本同一段動畫裡改 box-shadow：每一幀都要重畫提示列和它的光暈、而且放大倍率一直變，瀏覽器每幀換一批點陣化磚塊，
+   上街那兩三秒繪圖行程多 30–60 MB（1920×1080 實測，tests/evidence/perf/r6-mem-*.json），正好疊在上街的尖峰上。
+   光暈改成固定的一圈（最亮那一格的樣子）由透明度淡入淡出；放大的節奏不變。 */
 @media (prefers-reduced-motion: no-preference) {
   #hint.is-flash {
     animation: hint-flash 2.6s ease-out both;
+  }
+
+  #hint.is-flash::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    box-shadow: 0 0 26px color-mix(in srgb, var(--accent) 55%, transparent);
+    pointer-events: none;
+    animation: hint-glow 2.6s ease-out both;
   }
 }
 
@@ -568,24 +465,40 @@ body:has(dialog[open]) .scene-art img {
   0%,
   100% {
     scale: 1;
-    box-shadow: 0 0 0 0 transparent;
   }
 
   10%,
   34%,
   58% {
     scale: var(--flash-big, 1.24);
-    box-shadow: 0 0 26px color-mix(in srgb, var(--accent) 55%, transparent);
   }
 
   22%,
   46% {
     scale: var(--flash-mid, 1.16);
-    box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 30%, transparent);
   }
 
   80% {
     scale: 1;
+  }
+}
+
+/* 光暈的亮暗節奏同原本：10%／34%／58% 最亮，22%／46% 收成一圈淡的，最後淡掉 */
+@keyframes hint-glow {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  10%,
+  34%,
+  58% {
+    opacity: 1;
+  }
+
+  22%,
+  46% {
+    opacity: 0.3;
   }
 }
 
@@ -594,6 +507,13 @@ body:has(dialog[open]) .scene-art img {
 #scene {
   background: #000;
   overflow: hidden;
+}
+
+/* 第六輪記憶體：滿版劇照不畫插畫的底色塊（.art 的漸層，圖還沒載到時的色塊；這裡底下本來就是黑底）。
+   劇照的圖在動（推近），底色塊會被拆成另一張整個畫面大小的合成層、整片點陣化；劇照一出現繪圖行程就多約 30 MB
+   （1920×1080 實測，tests/evidence/perf/r6-mem-*.json）。圖載到之前看到的是黑底，載到之後畫面相同。 */
+#scene .art {
+  background: none;
 }
 
 .scene-art,
@@ -609,8 +529,8 @@ body:has(dialog[open]) .scene-art img {
 
 #stage[data-scene="on"] #hud-menu {
   background: rgb(0 0 0 / 0.45);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
 }
 
 /* 裁切時保留人物頭頂，多切下方 */
@@ -634,10 +554,62 @@ body:has(dialog[open]) .scene-art img {
   }
 }
 
-/* 晨會：會議室劇照淡入 */
+/* 第七輪記憶體：二倍解析度的電腦（預設畫質）上，上街前的劇照（序幕；#stage 還沒有 data-world）不推近。
+   推近中的圖是一張獨立、照放大後的大小點陣化的合成層，蓋在上面的漸層與字幕也被拆成另一張整個畫面大小的層；
+   二倍解析度下這些磚塊與繪圖快取要上街後好幾秒才還，正好疊在上街頭一兩秒（1440×900@2 實測合計峰值少約 20 MB，
+   tests/evidence/perf/r7-mem-*.json）。進城市之後的劇照、手機平板、一倍解析度的電腦照舊推近。 */
+/* 同樣的條件下，上街前的插畫（標題主視覺、職能立繪、序幕劇照）載到就直接顯示，不做 0.5 秒的淡入：
+   淡入中的每張圖都各自獨立成層，連同蓋在上面的漸層、字也被拆開，二倍解析度下點陣化的量多出好幾張（同上實測約再少 10 MB）。 */
+@media (prefers-reduced-motion: no-preference) and (min-resolution: 2dppx) and (pointer: fine) {
+  :root.lean #stage:not([data-world]) .scene-art img {
+    animation: none;
+  }
+
+  :root.lean #stage:not([data-world]) .art img {
+    transition: none;
+  }
+
+  /* 第八輪記憶體：同樣的條件下，進城市之後的滿版劇照（晨會等）也直接顯示，不做 0.8 秒的淡入。
+     淡入中的黑底、圖、漸層三層各自獨立成層，二倍解析度下點陣化的量是一倍的四倍；1440×900@2 的合計峰值落在
+     第一次抵達、晨會劇照出現的那一兩秒（tests/evidence/perf/r8-mem-*.json）。一倍解析度的電腦、手機平板照舊淡入。 */
+  :root.lean #scene[data-fade="in"]::before,
+  :root.lean #scene[data-fade="in"] .scene-art img,
+  :root.lean #scene[data-fade="in"] .scene-shade {
+    animation: none;
+  }
+
+  :root.lean #scene .art img {
+    transition: none;
+  }
+}
+
+/* 晨會：會議室劇照由街景淡入。
+   第六輪記憶體：只填前段（backwards）：淡入做完就不再掛著動畫（結束的樣子就是原本的不透明）。
+   第七輪記憶體：淡入不再加在整個 #scene 上，改成黑底（::before）、圖、漸層三層各自淡入。整組一起改透明度時，
+   瀏覽器要先把整組（底下有獨立成層的圖：推近、圖載到時的淡入）畫到一張整個畫面大小的離屏緩衝再淡入：1920×1080 實測
+   劇照出現的那幾秒繪圖行程多約 50 MB（tests/evidence/perf/r7-mem-*.json）。各層自己的透明度直接在合成時套用，不需要離屏緩衝。
+   看起來的差別只在淡入的那 0.8 秒中間：圖底下多墊一層同樣在淡入的黑底，街景退得較快、中段略暗；開頭與淡完的畫面相同。 */
 @media (prefers-reduced-motion: no-preference) {
   #scene[data-fade="in"] {
-    animation: scene-fade-in 0.8s ease-out both;
+    background: none;
+  }
+
+  #scene[data-fade="in"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: #000;
+    animation: scene-fade-in 0.8s ease-out backwards;
+  }
+
+  /* 晨會劇照不推近：推近中的圖一直是一張獨立、放大點陣化的合成層，上面的漸層也跟著被拆成另一層；
+     淡完之後圖就併回頁面，整段晨會只剩一張層（1920×1080 騎 32 秒的對照，晨會那一下 985／1005 → 969／988 MB）。 */
+  #scene[data-fade="in"] .scene-art img {
+    animation: scene-fade-in 0.8s ease-out backwards;
+  }
+
+  #scene[data-fade="in"] .scene-shade {
+    animation: scene-fade-in 0.8s ease-out backwards;
   }
 }
 
@@ -728,7 +700,7 @@ body:has(dialog[open]) .scene-art img {
 
 .sub-role {
   color: var(--muted);
-  font-size: 0.86rem;
+  font-size: var(--fs-sm);
 }
 
 .sub-text {
@@ -810,8 +782,8 @@ body:has(dialog[open]) .scene-art img {
   padding: 0.6rem 0.9rem;
   border: 1px solid var(--line-strong);
   border-radius: 2px;
-  background: rgb(5 8 12 / 0.66);
-  backdrop-filter: blur(10px);
+  background: var(--veil);
+  backdrop-filter: var(--glass);
   text-align: start;
   font-size: max(18px, 1.05rem);
   line-height: 1.45;
@@ -842,7 +814,7 @@ body:has(dialog[open]) .scene-art img {
   padding: 0 0.5rem;
   border: 1px solid var(--neon);
   color: var(--neon);
-  font-size: 0.82rem;
+  font-size: var(--fs-xs);
   letter-spacing: 0.08em;
 }
 
@@ -861,7 +833,7 @@ body:has(dialog[open]) .scene-art img {
   gap: 0.1rem;
   padding-inline-start: 0.6rem;
   border-inline-start: 1px solid var(--neon);
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
   line-height: 1.4;
   color: var(--muted);
 }
@@ -905,7 +877,7 @@ body:has(dialog[open]) .scene-art img {
 
 .choice-effects .chips li,
 .quiz-verdict .chips li {
-  background: rgb(5 8 12 / 0.7);
+  background: var(--veil);
 }
 
 .bonus-stamp {
@@ -924,10 +896,10 @@ body:has(dialog[open]) .scene-art img {
   padding: 0.5rem 0.9rem;
   border: 1px solid var(--line);
   border-inline-start: 2px solid var(--stone);
-  background-color: rgb(5 8 12 / 0.74);
+  background-color: var(--veil);
   background-image: var(--tex-terrazzo);
   background-size: var(--tex-terrazzo-size);
-  backdrop-filter: blur(10px);
+  backdrop-filter: var(--glass);
   text-align: start;
   font-size: 1rem;
   line-height: 1.5;
@@ -935,7 +907,7 @@ body:has(dialog[open]) .scene-art img {
 
 .insight cite {
   font-style: normal;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   letter-spacing: 0.2em;
   color: var(--stone);
 }
@@ -950,7 +922,7 @@ body:has(dialog[open]) .scene-art img {
 
 .quiz-count {
   font-family: var(--mono);
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   letter-spacing: 0.2em;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -973,8 +945,8 @@ body:has(dialog[open]) .scene-art img {
   padding: 0.4rem 0.9rem;
   border: 1px solid var(--line-strong);
   border-radius: 2px;
-  background: rgb(5 8 12 / 0.66);
-  backdrop-filter: blur(10px);
+  background: var(--veil);
+  backdrop-filter: var(--glass);
   text-align: start;
   font-size: max(18px, 1.05rem);
   line-height: 1.4;
@@ -1002,7 +974,7 @@ body:has(dialog[open]) .scene-art img {
 .quiz-removed {
   margin-inline-start: auto;
   font-style: normal;
-  font-size: 0.82rem;
+  font-size: var(--fs-xs);
   color: var(--neon);
   white-space: nowrap;
 }
@@ -1039,8 +1011,8 @@ body:has(dialog[open]) .scene-art img {
   inline-size: min(100%, 50rem);
   padding: 0.6rem 1rem;
   border: 1px solid var(--line);
-  background: rgb(5 8 12 / 0.72);
-  backdrop-filter: blur(10px);
+  background: var(--veil);
+  backdrop-filter: var(--glass);
   text-align: center;
 }
 
@@ -1068,7 +1040,7 @@ body:has(dialog[open]) .scene-art img {
 .quiz-context {
   max-inline-size: min(34em, 100%);
   margin: 0;
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
   line-height: 1.45;
   text-align: center;
   text-wrap: pretty;
@@ -1082,7 +1054,7 @@ body:has(dialog[open]) .scene-art img {
 }
 
 .quiz-source {
-  font-size: 0.86rem;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 
@@ -1135,7 +1107,7 @@ body:has(dialog[open]) .scene-art img {
 .chapter--clear {
   place-items: center;
   background: rgb(3 5 8 / 0.62);
-  backdrop-filter: blur(6px);
+  backdrop-filter: var(--glass);
 }
 
 .ticket--clear {
@@ -1171,7 +1143,7 @@ body:has(dialog[open]) .scene-art img {
 
 .clear-meters .m-name {
   color: var(--muted);
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
 }
 
 .clear-meters .m-num {
@@ -1222,7 +1194,7 @@ body:has(dialog[open]) .scene-art img {
 }
 
 .clear-book-tag {
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   letter-spacing: 0.16em;
   color: var(--neon);
 }
@@ -1280,10 +1252,6 @@ body:has(dialog[open]) .scene-art img {
   /* 黑邊與提示列都收窄一點，把高度還給畫面 */
   #stage {
     --bar: 48px;
-  }
-
-  #stage:not([data-hint="off"]) {
-    --hint-h: 2.3rem;
   }
 
   /* 題目與問題不伸到右上角的選單鈕底下 */
@@ -1385,7 +1353,7 @@ body:has(dialog[open]) .scene-art img {
   }
 
   .ticket--mission .ticket-chapters {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
     line-height: 1.35;
   }
 
@@ -1468,23 +1436,24 @@ body:has(dialog[open]) .scene-art img {
   background-color: rgb(9 13 19 / 0.86);
   background-image: var(--tex-terrazzo);
   background-size: var(--tex-terrazzo-size);
-  backdrop-filter: blur(8px);
+  backdrop-filter: var(--glass);
 }
 
+/* 箭頭接路名牌：一看就是「往這裡去」 */
 .place-way {
   display: flex;
   align-items: center;
-  gap: 0.5em;
-  color: var(--muted);
-  font-size: 0.95rem;
-  letter-spacing: 0.3em;
+  gap: 0.6rem;
+  max-inline-size: 100%;
 }
 
 .place-arrow {
   display: inline-grid;
   place-items: center;
+  flex: none;
   inline-size: 1.5em;
   block-size: 1.5em;
+  font-size: 1.25rem;
   border-radius: 3px;
   background: var(--post);
   color: #fff;
@@ -1518,36 +1487,9 @@ body:has(dialog[open]) .scene-art img {
   letter-spacing: 0.04em;
 }
 
-/* 提示列最前面的臨時提醒（點一下開啟聲音） */
-.hint-note {
-  padding: 0.05em 0.6em;
-  border-radius: 3px;
-  background: var(--red);
-  color: #fff;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-}
-
-.hint-note[hidden] {
-  display: none;
-}
-
-/* 譯版的直向手機：鍵名與提示字比中文長，提示列收緊間距，免得排成三行 */
-@media (max-width: 620px) {
-  :root:is(:lang(en), :lang(ja)) #hint {
-    column-gap: 0.45rem;
-    padding-inline: 0.45rem;
-  }
-
-  :root:is(:lang(en), :lang(ja)) #hint-keys,
-  :root:is(:lang(en), :lang(ja)) .hint-part {
-    column-gap: 0.25rem;
-  }
-}
-
 /* i18n：英文數值名較長，縮小字距與字級讓它完整顯示，不截斷 */
 html[lang="en"] .hud-meters .m-name {
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   letter-spacing: -0.01em;
   text-overflow: clip;
 }
@@ -1569,7 +1511,7 @@ html[lang="en"] .hud-meters .m-name {
   background-color: var(--panel);
   background-image: var(--tex-tile);
   background-size: var(--tex-tile-size);
-  backdrop-filter: blur(10px);
+  backdrop-filter: var(--glass);
   pointer-events: none;
   transition: opacity 0.25s, visibility 0.25s;
 }
@@ -1654,7 +1596,7 @@ html[lang="en"] .hud-meters .m-name {
   content: "✓";
   border-color: var(--neon);
   color: var(--neon);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   font-weight: 800;
   line-height: 0.9rem;
   text-align: center;
@@ -1685,10 +1627,19 @@ html[lang="en"] .hud-meters .m-name {
   }
 }
 
-/* 直向手機：搖桿與按鈕在下面、車頭在中下，清單收窄、貼在任務牌底下的左側 */
+/* 教學清單是 HUD 的一格，但只有「略過」那顆鈕接受點按，清單本身不擋街景的觸控 */
+#hud > .coach {
+  pointer-events: none;
+}
+
+/* 直向手機：搖桿與按鈕在下面、車頭在中下，清單收窄、排進 HUD 格線裡任務牌底下那一列的左邊
+   （靈感數在同一列的右邊）。跟著格線走，任務牌折成兩三行時清單自己往下讓 */
 @media (max-width: 760px) {
   .coach {
-    inset-block-start: calc(var(--top) + 11.2rem);
+    position: static;
+    grid-area: 4 / 1 / auto / span 4;
+    justify-self: start;
+    align-self: start;
     translate: none;
     max-inline-size: 8.4rem;
     gap: 0.35rem;
@@ -1710,20 +1661,23 @@ html[lang="en"] .hud-meters .m-name {
   }
 }
 
-/* 橫放手機：高度不夠排一欄，改成 HUD 底下左側的兩欄兩列，略過鈕放右邊；不碰中間的車與左下的搖桿 */
+/* 橫放手機：高度不夠排一欄，四項排成一橫列（放不下才折行），略過鈕放右邊；
+   只佔 HUD 底下薄薄一條，不碰中間的車與左下的搖桿（搖桿的觸控範圍從畫面高度一半多一點開始） */
 @media (max-height: 480px) {
   .coach {
     inset-block-start: calc(var(--top) + 8.2rem);
     translate: none;
     grid-template-columns: auto auto;
     align-items: center;
-    column-gap: 0.7rem;
-    max-inline-size: 40vw;
+    gap: 0.25rem 0.7rem;
+    padding-block: 0.25rem 0.3rem;
+    max-inline-size: min(74vw, 38rem);
   }
 
   .coach-list {
-    grid-template-columns: auto auto;
-    gap: 0.2rem 0.8rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.9rem;
   }
 
   .coach-step {
@@ -1751,7 +1705,7 @@ html[lang="en"] .hud-meters .m-name {
   border: 1px solid rgb(61 255 154 / 0.45);
   border-radius: 999px;
   background: var(--panel);
-  backdrop-filter: blur(10px);
+  backdrop-filter: var(--glass);
   color: var(--text);
   font-family: var(--mono);
   font-size: 0.95rem;
@@ -1783,7 +1737,7 @@ html[lang="en"] .hud-meters .m-name {
 
 .inspire-dist {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 
 .inspire-chip.is-near {
@@ -1846,7 +1800,7 @@ html[lang="en"] .hud-meters .m-name {
 }
 
 .choice-note b {
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   letter-spacing: 0.04em;
 }
 
@@ -1876,7 +1830,7 @@ html[lang="en"] .hud-meters .m-name {
   }
 
   .choice-note {
-    font-size: 0.84rem;
+    font-size: var(--fs-sm);
     line-height: 1.4;
     padding: 0.4rem 0.65rem;
   }
@@ -1919,11 +1873,11 @@ html[lang="en"] .hud-meters .m-name {
   max-inline-size: calc(100% - 2 * var(--edge) - var(--tap) - 0.6rem);
 }
 
+/* 放不下就折成兩行（英文「Taiwan Online That Year」在小手機上），不用省略號截掉 */
 .feed-head .feed-title {
   min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
+  text-wrap: balance;
 }
 
 /* 直式小手機、橫放手機：任務單與章節卡常比畫面高，按鈕壓到「委託」那一行。
@@ -1958,7 +1912,7 @@ html[lang="en"] .hud-meters .m-name {
   }
 
   .chapter .ticket-chapters {
-    font-size: 0.82rem;
+    font-size: var(--fs-sm);
     line-height: 1.35;
   }
 
@@ -1988,7 +1942,7 @@ html[lang="en"] .hud-meters .m-name {
   }
 
   .ticket--chapter .chapter-capped {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
     line-height: 1.35;
   }
 }
@@ -2090,6 +2044,12 @@ html[lang="en"] .hud-meters .m-name {
   align-self: stretch;
 }
 
+/* 內容比畫面高時整層捲動，每一塊維持自己的高度。不設的話 flex 會把題目、選項壓扁，字疊在一起 */
+.choice > *,
+.quiz > * {
+  flex-shrink: 0;
+}
+
 /* 窄螢幕的提示列在按鈕列下面（已算進 --actions-b）；還沒有按鈕時按鈕列不佔高度。
    寬螢幕的提示列就在按鈕列那一條黑邊裡，空的按鈕列照樣留著，選項不會伸進提示底下 */
 @media (max-width: 1100px) {
@@ -2106,17 +2066,17 @@ html[lang="en"] .hud-meters .m-name {
   background: linear-gradient(180deg, transparent, rgb(3 5 8 / 0.92) 35%);
 }
 
-/* 直向手機：提示列常排成三行，比預留的 --hint-h 高，捲動範圍再往上收；間距收緊一點 */
+/* 直向手機（鍵盤操作時）：提示列排成兩行，捲動範圍往上多收一點；間距收緊一點 */
 @media (max-width: 620px) {
   .choice,
   .quiz {
     gap: 0.45rem;
   }
 
-  /* 作答後提示列只剩一行，不必再往上收 */
-  .choice:not(.is-answered),
-  .quiz:not(.is-answered) {
-    --panel-lift: 1.6rem;
+  /* 作答後提示列只剩一行，不必再往上收；沒有提示列（觸控、或關掉操作提示）時也不用 */
+  #stage:not([data-hint="off"]) .choice:not(.is-answered),
+  #stage:not([data-hint="off"]) .quiz:not(.is-answered) {
+    --panel-lift: 0.6rem;
   }
 
   .choice > .cine-actions:empty,
@@ -2268,29 +2228,289 @@ html[lang="en"] .hud-meters .m-name {
   margin-block-start: 0.3rem;
 }
 
-/* 作答後解說捲進視野時，底部讓出黏底按鈕列的高度 */
-.quiz-result,
-.choice-result {
-  scroll-margin-block-end: calc(var(--tap) + 1.2rem);
+/* 右上角那一疊（小地圖、選單鈕、靈感數）：外框本身不接點按，只有裡面的按鈕與地圖接。
+   靈感數比選單鈕寬，不讓它撐寬這一欄（撐寬會往左蓋住電台鈕、點不到）：寬螢幕與平板把它掛在這一疊的正下方 */
+#hud > .hud-corner {
+  pointer-events: none;
 }
 
-/* 橫放手機：右上角高度不夠疊三層，選單鈕與靈感數移到小地圖左邊，下面留給引擎畫的飛行鈕 */
-@media (max-height: 480px) and (min-width: 761px) {
+.hud-corner > * {
+  pointer-events: auto;
+}
+
+@media (min-width: 761px) and (min-height: 481px) {
   .hud-corner {
-    grid-template-columns: auto auto;
-    grid-auto-flow: column;
-    align-items: start;
+    position: relative;
   }
 
-  .hud-corner > .hud-map {
-    grid-area: 1 / 2 / span 2;
+  .hud-corner > .inspire-chip {
+    position: absolute;
+    inset-block-start: calc(100% + 0.5rem);
+    inset-inline-end: 0;
+    inline-size: max-content;
+  }
+}
+
+/* 橫放手機：右上角高度不夠疊三層。選單鈕與小地圖各自排進 HUD 的格線（第一列最右兩欄），
+   任務牌在第二列靠左（太長就折行），靈感數在第二列靠右、小地圖左邊；小地圖底下留給引擎畫的飛行鈕 */
+@media (max-height: 480px) and (min-width: 761px) {
+  #hud {
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
   }
 
-  .hud-corner > #hud-menu {
-    grid-area: 1 / 1;
+  .hud-corner {
+    display: contents;
   }
 
-  .hud-corner > #hud-inspire {
-    grid-area: 2 / 1;
+  #hud-menu {
+    grid-area: 1 / 4;
+    z-index: 3;
+  }
+
+  .hud-map {
+    grid-area: 1 / 5 / span 2;
+    z-index: 3;
+  }
+
+  /* 任務牌跨到會伸縮的第三欄：牌子再長也不會把前兩欄（頭像、數值）撐寬、把電台鈕擠到選單鈕底下 */
+  .hud-task {
+    grid-area: 2 / 1 / auto / span 3;
+    justify-self: start;
+  }
+
+  .inspire-chip {
+    grid-area: 2 / 3 / auto / span 2;
+    justify-self: end;
+    align-self: start;
+    z-index: 2;
+  }
+}
+
+/* 捲動範圍從上方黑邊底下開始：題目加選項比畫面高、往上捲的時候，字在黑邊底下消失，
+   不會鑽到右上角選單鈕的後面（阿嬤模組字放大、英日文句子長時會遇到） */
+.choice,
+.quiz {
+  inset-block-start: var(--bar-t);
+  padding-block-start: 0.4rem;
+}
+
+@media (max-height: 480px) {
+  .choice,
+  .quiz {
+    padding-block-start: 0.2rem;
+  }
+}
+
+/* HUD 各塊互不牽連：一塊裡面的字變了（時鐘、倒數、靈感距離），樣式與版面的重算不必擴及別塊。
+   任務牌有外陰影、數值的增減小牌會伸到框外、電台鈕的焦點框在框外，這幾塊不圈繪製（圈了會被裁掉）；
+   頭像與時鐘那一塊沒有外溢的東西，連繪製一起圈住 */
+.hud-meters,
+.hud-task,
+.hud-radio,
+.inspire-chip {
+  contain: layout style;
+}
+
+.hud-id {
+  contain: layout style paint;
+}
+
+/* ── 內容比畫面高時的捲動（抉擇、問答、單據）──
+   原則：先讓內容放得下；真的放不下（阿嬤模組四個選項、英日文長句、章節多的單據）就整層捲，而且捲得明白：
+   從頂端開始；上緣在黑邊底下淡出（base.css 的 [data-more]）；主要按鈕黏在底部那一列、有自己的底，
+   內容從它底下捲過去時漸暗，捲到底最後一行一定在按鈕列上方。 */
+
+/* 單據（任務卡、過關、章節卡、目的地卡）比照抉擇與問答：捲動範圍從上方黑邊底下開始，
+   往上捲的字在黑邊底下淡出，不會鑽到右上角選單鈕的後面 */
+.chapter {
+  inset-block-start: var(--bar-t);
+  padding-block-start: clamp(0.4rem, 2.4vh, 1.6rem);
+}
+
+@media (max-width: 420px), (max-height: 480px) {
+  .chapter {
+    padding-block-start: 0.4rem;
+  }
+}
+
+/* 過關與章節卡把劇照壓暗：壓暗改掛在外層，蓋滿整個畫面（捲動層已經不從畫面頂端開始），也不跟著上緣一起淡出 */
+#layer:has(> .chapter--clear) {
+  background: rgb(3 5 8 / 0.62);
+  backdrop-filter: var(--glass);
+}
+
+.chapter--clear {
+  background: none;
+  backdrop-filter: none;
+}
+
+/* 有黏底的按鈕列時，下緣由按鈕列的漸暗底來交代，不另外淡出（淡出會把按鈕下半一起淡掉） */
+:is(.choice, .quiz, .chapter)[data-more]:has(> .cine-actions:not(:empty)) {
+  --cue-down: 0px;
+}
+
+.chapter[data-more] > .cine-actions {
+  background: linear-gradient(180deg, transparent, rgb(3 5 8 / 0.92) 35%);
+}
+
+/* 橫放手機的問答平常把「下一題」浮在右下、不另佔一列；內容要捲的時候還是給它一整列，字才不會從按鈕後面穿過去 */
+@media (max-height: 480px) {
+  .quiz[data-more] > .cine-actions:not(:empty) {
+    block-size: auto;
+    padding-block: 0.15rem;
+  }
+}
+
+/* 電台（寬螢幕）：台名優先完整顯示，跑馬燈用剩下的寬度。
+   電台那一格被數值擠窄時（英文加上阿嬤模組字放大，1440 寬只剩三百多像素）跑馬燈只剩一小截、台名還被截掉：
+   這時整格讓給台名，放不下就折成兩行，不用省略號 */
+@media (min-width: 1101px) and (min-height: 481px) {
+  .hud-radio {
+    container: radio / inline-size;
+  }
+
+  .radio-station {
+    flex: 0 1 auto;
+    max-inline-size: 100%;
+  }
+
+  @container radio (max-width: 22rem) {
+    .radio-ticker {
+      display: none;
+    }
+
+    .radio-station {
+      flex: 1 1 auto;
+      border-inline-end: 0;
+      line-height: 1.15;
+      text-align: start;
+      white-space: normal;
+    }
+
+    .radio-name {
+      overflow: visible;
+      text-wrap: balance;
+    }
+  }
+}
+
+/* ── 抉擇的結果：小螢幕先讓它放得下 ── */
+
+/* 直式小手機：結果頁不再重複剛才選的那一句（剛點過；橫放手機本來就不顯示），
+   結果、數值變化、書中依據三塊才排得進一個畫面；數值變化的小牌收小一號 */
+@media (max-width: 420px) and (max-height: 700px) {
+  .choice.is-answered .choice-prompt {
+    display: none;
+  }
+
+  .choice-effects .chips {
+    gap: 0.3rem 0.5rem;
+  }
+
+  .choice-effects .chips li {
+    padding: 0.05rem 0.5rem;
+    font-size: var(--fs-sm);
+  }
+
+  .choice-result .choice-feedback {
+    line-height: 1.45;
+  }
+
+  .insight {
+    padding: 0.4rem 0.75rem;
+    line-height: 1.42;
+  }
+}
+
+/* 橫放手機：左欄是結果與數值變化，右欄整欄給書中依據（原本數值變化疊在書中依據上面，右欄比畫面高、左欄空一半）。
+   沒有書中依據時結果用滿整個寬度 */
+@media (max-height: 480px) {
+  .choice-result .choice-feedback {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .choice-result .choice-effects {
+    grid-column: 1;
+    align-self: start;
+  }
+
+  .choice-result > .insight {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+
+  .choice-result:not(:has(> .insight)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 橫放手機的單據：高度只有三百多像素，上下留白與列距再收一點，英文的章節卡與任務單才放得進按鈕列上方 */
+@media (max-height: 480px) {
+  .chapter {
+    row-gap: 0.25rem;
+  }
+
+  .chapter .ticket-stub {
+    padding-block: 0.35rem 0.3rem;
+  }
+
+  .chapter .ticket-body {
+    gap: 0.25rem;
+    padding-block: 0.4rem 0.45rem;
+  }
+
+  .chapter .ticket-chapters {
+    line-height: 1.3;
+  }
+
+  .ticket--chapter .chapter-deltas,
+  .ticket--mission .ticket-fields {
+    padding-block-start: 0.3rem;
+  }
+}
+
+/* 手機與平板：還沒有按鈕列時（選項還沒選），最後一個選項不貼著螢幕下緣，捲到底留一點空 */
+@media (max-width: 1100px) {
+  :is(.choice, .quiz):has(> .cine-actions:empty) {
+    padding-block-end: max(var(--panel-b), 0.6rem);
+  }
+}
+
+/* 任務牌上的自動前往鈕：滑鼠移上去要有反應（原本 hover 和平常一模一樣） */
+.hud-autoride:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.18);
+}
+
+.hud-autoride[aria-pressed="true"]:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.86);
+}
+
+/* 橫放手機的教學清單（真引擎下量到）：那一橫條的左端伸進搖桿的觸控範圍（搖桿可按的圓比畫出來的大，半徑 51px）。
+   整條往右讓出搖桿那一欄，右端收在飛行鈕之前；放不下就折成兩行。
+   搖桿與按鈕的位置照 js/engine/overlay.js 的 touchControls() 算：搖桿半徑 r = clamp(29px, 短邊 8.7%, 42px)，
+   圓心離左緣 r + 20px；飛行鈕圓心離右緣 2.45r + 30px、可按半徑約 23px */
+@media (max-height: 480px) {
+  .coach {
+    --stick: clamp(29px, 8.7vmin, 42px);
+    margin-inline-start: calc(var(--stick) + 77px);
+    max-inline-size: min(38rem, calc(100vw - 2 * var(--edge) - 3.45 * var(--stick) - 138px));
+  }
+}
+
+/* 過場結束、HUD 的幾塊重新出現時淡入。兩個過場之間（空拍接動態牆、對話接抉擇）流程會有幾毫秒回到「街上」的狀態，
+   剛好卡在一格畫面上時整組 HUD 會閃一下；淡入的第一格是透明的，看不到那一閃。
+   用 @starting-style 加 transition（從 display: none 變回來的那一刻才跑），不用 animation：
+   animation 會一直掛在這幾塊上，之後每次整份文件重算樣式（開關面板）都要多算它 */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.hud-id, .hud-meters, .hud-task, .hud-radio, .hud-map) {
+    transition: opacity 0.18s ease-out;
+  }
+
+  @starting-style {
+    :is(.hud-id, .hud-meters, .hud-task, .hud-radio, .hud-map) {
+      opacity: 0;
+    }
   }
 }

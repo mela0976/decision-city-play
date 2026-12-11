@@ -1,7 +1,7 @@
 // 開機進度：把「載入中」換成百分比、進度條與目前步驟。
 // 每個工作有權重；進行中的工作依瀏覽器實際載完的檔案數往前推（漸近，不會在完成前到頂），
 // 工作完成就補滿。百分比只增不減。
-import { T } from './strings.js?v=3501bbea';
+import { T } from './strings.js?v=13a65466';
 
 const TASKS = [
   ['assets', 5],   // 素材清單
@@ -16,6 +16,7 @@ export function createBootProgress(root) {
   const fraction = Object.fromEntries(TASKS.map(([id]) => [id, 0]));
   const active = new Map(); // id -> 開始後載完的檔案數
   let shown = 0;
+  let lastLabel = '';
   let observer = null;
 
   root.textContent = '';
@@ -39,13 +40,15 @@ export function createBootProgress(root) {
     const value = Math.max(shown, Math.min(100, Math.floor(total)));
     shown = value;
     pct.textContent = `${value}%`;
-    fill.style.inlineSize = `${value}%`;
+    fill.style.scale = `${value / 100} 1`;
     root.setAttribute('aria-valuenow', String(value));
-    // 顯示目前最重、還沒完成的工作
+    // 顯示目前最重、還沒完成的工作；都做完了就留著最後那一步的字
+    //（城市建好到接上遊戲之間還有一小段，玩家若正等著上街，不該看到「準備標題畫面」）
     let label = '';
     let best = -1;
     for (const [id] of TASKS) if (active.has(id) && fraction[id] < 1 && weight[id] > best) { best = weight[id]; label = T.bootStep[id]; }
-    step.textContent = label || T.bootStep.title;
+    if (label) lastLabel = label;
+    step.textContent = lastLabel || T.bootStep.title;
   };
 
   const advance = (id) => {

@@ -1,10 +1,10 @@
-import * as T from '../vendor/three.module.min.js?v=3501bbea';
-import {inWuxing,metersPerUnit as unit} from '../world.mjs?v=3501bbea';
-import {visitWuxingArcades} from '../wuxing-arcades.mjs?v=3501bbea';
-import {neonDistrict} from '../neon-districts.mjs?v=3501bbea';
-import {urbanInfill} from '../infill.mjs?v=3501bbea';
-import {placeTree} from './vegetation.js?v=3501bbea';
-import {canvasTexture,hash} from './city-primitives.js?v=3501bbea';
+import * as T from '../vendor/three.module.min.js?v=13a65466';
+import {inWuxing,metersPerUnit as unit} from '../world.mjs?v=13a65466';
+import {visitWuxingArcades} from '../wuxing-arcades.mjs?v=13a65466';
+import {neonDistrict} from '../neon-districts.mjs?v=13a65466';
+import {urbanInfill} from '../infill.mjs?v=13a65466';
+import {placeTree} from './vegetation.js?v=13a65466';
+import {canvasTexture,hash} from './city-primitives.js?v=13a65466';
 
 const wallSwatches=['#dcb795','#decfaf','#c5c8c2','#bbc9b3','#cfab9c','#c2b5ae'];
 const apartmentMaterials=['old','oldB','oldC'];
@@ -92,9 +92,13 @@ export function addApartmentRoof(batch,points,faces,top,seed){
   roofFixtures(batch,(u,v,y)=>[center[0]+u*radius,y,center[1]+v*radius],top,seed);
 }
 
-export function addInfill({neon,batch,oldInstance,oldRoofDetailBatch,oldStoreDetailBatch,towerBatch,terrainBatch,storeBatch,storeInstance,roadBatch,furnitureInstance,treeInstance,textWall}) {
+// P3：generator，每一小批補樓 yield 一次（同 buildings.js 的 addBuildings）
+export function* addInfill({neon,batch,oldInstance,oldRoofDetailBatch,oldStoreDetailBatch,towerBatch,terrainBatch,storeBatch,storeInstance,roadBatch,furnitureInstance,treeInstance,textWall}) {
   visitWuxingArcades(oldInstance);
+  yield;
+  let batchCount=0;
   for(const {x,z,width,depth,height,housing,civic,tree,lot,tin,setback=0,heading=0,streetSide,shop,street} of urbanInfill()){
+    if(++batchCount%16===0)yield;
     const ux=Math.cos(heading),uz=Math.sin(heading);
     const p=(dx,dy,h)=>[x+ux*dx*width/2-uz*dy*depth/2,h,z+uz*dx*width/2+ux*dy*depth/2];
     const seed=Math.round(x*31+z);

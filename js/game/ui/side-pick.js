@@ -1,8 +1,8 @@
 // 同一個地點有不只一件事可以做（主線、收工、幾個支線）：先出一張清單讓玩家選。
 // 第一項是預設（動作鍵就選它）；數字鍵或點選其他項；「先不要」回到街上。
 
-import { h, interaction, arrowFocus } from '../dom.js?v=3501bbea';
-import { T } from '../strings.js?v=3501bbea';
+import { h, interaction, arrowFocus } from '../dom.js?v=13a65466';
+import { T } from '../strings.js?v=13a65466';
 
 /** entries：[{ tag, title, sub, value }]。回傳選中的 value，取消回傳 null。 */
 export function pickWork({ layer, place, entries, signal, sfx }) {
@@ -28,7 +28,7 @@ export function pickWork({ layer, place, entries, signal, sfx }) {
     const panel = h(
       'section',
       { class: 'pick', 'aria-labelledby': 'pick-title', tabindex: '-1' },
-      h('header', { class: 'pick-head' }, h('h2', { class: 'sign-plate', id: 'pick-title', text: place || '' }), h('span', { class: 'pick-count', text: T.pickCount(entries.length) }), cancel),
+      h('header', { class: 'pick-head' }, h('h2', { class: 'sign-plate', id: 'pick-title', text: place || '' }), cancel),
       h('div', { class: 'pick-list' }, buttons),
     );
     arrowFocus(panel, () => [...buttons, cancel]);

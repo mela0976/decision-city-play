@@ -74,3 +74,22 @@ export function subtractConvex(vertices,poly){
   }
   return pieces;
 }
+
+// R2 boot：subtractConvex(vertices,poly) 會不會原封不動回傳 [vertices]（多邊形整個在某一條邊的外側，而且在那之前沒被切過）。
+// 頂點以 x、z 兩個陣列給（前 n 個），距離用與 subtractConvex 相同的運算式算，所以判斷和真的去切一次完全一致，
+// 只是不配置任何陣列。圓角要對附近每一塊鋪面各切六個三角形，絕大多數根本碰不到，先用這個篩掉。
+export function convexLeavesWhole(x,z,n,poly){
+  let area=0;
+  for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];area+=a[0]*b[1]-b[0]*a[1];}
+  const sign=area>0?1:-1;
+  for(let i=0;i<poly.length;i++){
+    const a=poly[i],b=poly[(i+1)%poly.length];
+    let any=false,all=true;
+    for(let k=0;k<n;k++){
+      if(sign*((b[0]-a[0])*(z[k]-a[1])-(b[1]-a[1])*(x[k]-a[0]))>=0)any=true;else all=false;
+    }
+    if(!any)return n>=3; // 全在這條邊外側：原樣回傳
+    if(!all||n<3)return false; // 要切，或不成多邊形
+  }
+  return false; // 整個在凸多邊形裡：被切光
+}

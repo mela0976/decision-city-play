@@ -1,12 +1,16 @@
 // 自己騎車的理由（LAUNCH_READINESS #8）：限時前往的準時獎勵，與沿路可撿的「靈感」。
 // 這裡只放規則與幾何；流程在 game.js，畫面在 ui/inspire.js。
 //
-// 準時獎勵：限時前往在倒數結束前、全程沒用自動前往就到達，客戶信任 +2；剩一半以上的時間 +3。
+// 準時獎勵：限時前往在倒數結束前、全程沒用自動前往就到達，客戶信任 +2；剩兩成以上的時間 +3。
+//   倒數是照「自己騎大約要多久」乘 1.25 訂的（game.js stepGoto、引擎的 estimateManualSeconds），
+//   一路騎得順大約剩兩成多，所以門檻是兩成：+3 給騎得順的人，+2 給趕上的人。
+//   原本門檻是一半、倒數照自動前往的估時訂：最長的兩段自己騎全程不停也超時，+3 則每一段都拿不到。
 // 靈感：沿著一天的路線（家 → 晨會 → 九個任務與限時前往的目的地 → 熱炒店）擺 30 個。
 //   位置取自引擎的路口（engine.junctions()，都在車道上）；假引擎沒有路口，就放在路線的線段上。
 //   自己騎過去才撿得到（自動前往經過不算）；每撿一個收進提案附錄一行，每 5 個品牌力 +1。
 
 export const PUNCTUAL_FULL = { trust: 3 };
+export const PUNCTUAL_FULL_SHARE = 0.2; // 抵達時剩下的時間占倒數的比例達到這個值就是 +3
 export const PUNCTUAL_PART = { trust: 2 };
 export const INSPIRE_COUNT = 30;
 export const INSPIRE_BRAND_EVERY = 5;
@@ -129,8 +133,8 @@ export function nearestPickup(pickups, taken, player, upm) {
   return { pickup: best.pickup, meters: Math.round(best.d / upm), angle };
 }
 
-/** 準時獎勵：剩一半以上的時間 +3，否則 +2；超時或用過自動前往就沒有。 */
+/** 準時獎勵：剩兩成以上的時間 +3，否則 +2；超時或用過自動前往就沒有。 */
 export function punctualBonus({ left, total, usedAuto }) {
   if (usedAuto || !(left > 0) || !(total > 0)) return null;
-  return left / total >= 0.5 ? PUNCTUAL_FULL : PUNCTUAL_PART;
+  return left / total >= PUNCTUAL_FULL_SHARE ? PUNCTUAL_FULL : PUNCTUAL_PART;
 }

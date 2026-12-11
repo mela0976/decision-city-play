@@ -1,8 +1,10 @@
 // Street-side coordinates are metres. The frame of a panel uses Three's rotation about Y.
-import {buildings,buildingHeightAt,metersPerUnit as unit,nearestOnRoad,roads,toWorld} from '../world.mjs?v=3501bbea';
-import {urbanInfill} from '../infill.mjs?v=3501bbea';
-import {mallPromenade,neonDistrict} from '../neon-districts.mjs?v=3501bbea';
-import {hash} from './city-primitives.js?v=3501bbea';
+import {buildings,buildingHeightAt,metersPerUnit as unit,roads,toWorld,worldSignature} from '../world.mjs?v=13a65466';
+import {decisions,signature} from '../data/baked.mjs?v=13a65466'; // R2 boot
+import {urbanInfill} from '../infill.mjs?v=13a65466';
+import {mallPromenade,neonDistrict} from '../neon-districts.mjs?v=13a65466';
+import {hash} from './city-primitives.js?v=13a65466';
+import {freeBuffer} from './gpu-only.js?v=13a65466';
 
 const cell=24;
 // P2 perf：同樣的格子走訪順序（先 z 後 x、格內依加入順序），只是不再每格建立閉包與呼叫 some()。
@@ -67,8 +69,14 @@ export function mallFaces(){
       owner:b.osmId,face:i,bays:Math.max(1,Math.round(width/6)),source:'mall'}));
 }
 
+// R2 boot：streetAt 的「這面牆和那條路之間有沒有被別棟擋住」（查建物高度、比對已登記的固定物）也記在烘焙檔（signStreets）。
+// 這個判斷看的是「到目前為止登記過的固定物」，所以只有全部模組都開、建置順序與烘焙時相同才能讀（由 osm-city 告知）；
+// 其他情況（工具只開部分模組、測試直接呼叫）一律現場算。
+let bakedStreets=false;
+export function useBakedStreets(enabled){bakedStreets=Boolean(enabled);}
 export function createSignLayout(){
   const streets=grid(),obstacles=grid(),awnings=grid(),occupied=grid(),blades=grid(),shops=[],panels=[];
+  const streetDecide=decisions('signStreets',worldSignature,bakedStreets);
   function indexBox(index,p){
     const c=Math.abs(Math.cos(p.angle)),s=Math.abs(Math.sin(p.angle));
     const rx=(c*p.w+s*p.d)/2,rz=(s*p.w+c*p.d)/2;
@@ -85,32 +93,64 @@ export function createSignLayout(){
     streets.add(road,Math.min(ax,bx)*unit-reach,Math.min(az,bz)*unit-reach,
       Math.max(ax,bx)*unit+reach,Math.max(az,bz)*unit+reach);
   }
-  for(const p of urbanInfill())if(p.housing)indexBox(obstacles,{x:p.x,z:p.z,y:p.height/2,
-    w:p.width,h:p.height,d:p.depth,angle:-(p.heading??0)});
+  // R2 boot：固定物（全城十幾萬件）先記在清單裡，第一次真的要查遮擋（obstructed）時才依登記順序放進格子。
+  // 讀烘焙資料時整個排版都不必查遮擋，這些格子就不用建；現場計算時格子的內容與順序和原本逐件放入相同。
+  // 等待中的固定物只存七個數字（型別陣列，不佔 JS heap；十幾萬個小物件約 30 MB，而且活過新生代才死，要等完整回收才清得掉）。
+  // 真的要放進格子時才建物件，欄位與順序和原本的 {x,y,z,w,h,d,angle} 相同；本來就有物件的（遮雨棚、支架）沿用同一個。
+  let waitingValues=new Float64Array(7*4096),waitingCount=0;
+  const waitingObjects=new Map();
+  function solid(x,y,z,w,h,d,angle,object){
+    if(waitingCount*7===waitingValues.length){
+      const grown=new Float64Array(Math.max(7*4096,waitingValues.length*2)),old=waitingValues;
+      grown.set(old);waitingValues=grown;
+      freeBuffer(old); // 第三輪記憶體：加倍留下的舊陣列立刻歸還（全城登記完共 27 MB，原本要等完整回收）
+    }
+    const f=waitingValues,i=waitingCount*7;
+    f[i]=x;f[i+1]=y;f[i+2]=z;f[i+3]=w;f[i+4]=h;f[i+5]=d;f[i+6]=angle;
+    if(object)waitingObjects.set(waitingCount,object);
+    waitingCount++;
+  }
+  const solidBox=box=>solid(box.x,box.y,box.z,box.w,box.h,box.d,box.angle,box);
+  function indexSolids(){
+    const f=waitingValues;
+    for(let n=0,i=0;n<waitingCount;n++,i+=7)
+      indexBox(obstacles,waitingObjects.get(n)??{x:f[i],y:f[i+1],z:f[i+2],w:f[i+3],h:f[i+4],d:f[i+5],angle:f[i+6]});
+    waitingCount=0;waitingObjects.clear();
+  }
+  for(const p of urbanInfill())if(p.housing)solid(p.x,p.height/2,p.z,p.width,p.height,p.depth,-(p.heading??0));
   // The mall's model is an axis-aligned podium within the survey polygon.
   if(mallBuilding){
     const b=mallBuilding;
-    indexBox(obstacles,{x:(b.x+b.w/2)*unit,z:(b.y+b.h/2)*unit,y:9.5,
-      w:b.w*unit*.94,d:b.h*unit*.91,h:19,angle:0});
+    solid((b.x+b.w/2)*unit,9.5,(b.y+b.h/2)*unit,b.w*unit*.94,19,b.h*unit*.91,0);
   }
   function obstructed(p){
+    if(waitingCount)indexSolids();
     return buildingHeightAt(p.x/unit,p.z/unit,p.w/(2*unit),p.d/(2*unit),-p.angle,mallBuilding)>p.y-p.h/2||
       obstacles.any(p.x,p.z,Math.hypot(p.w,p.d)/2,b=>boxesOverlap(p,b));
   }
   function streetAt(x,z,nx,nz,designated){
     let closest=Infinity,street=null;
     const setback=neonDistrict(x/unit,z/unit)?40:17;
-    for(const road of streets.at(x,z)){
-      const hit=nearestOnRoad(x/unit,z/unit,road),d=hit.d*unit;
+    const px=x/unit,pz=z/unit,list=streets.at(x,z);
+    for(let n=0;n<list.length;n++){
+      const road=list[n];
+      // R2 boot：與 nearestOnRoad 相同的運算式，只是不配置物件；明顯比目前最近的遠（或超出退縮距離）的先用平方距離篩掉，
+      // 留百萬分之一的相對餘量，貼著門檻的仍照原本用 Math.hypot 判斷。
+      const ax=road[0],ay=road[1],dx=road[2]-ax,dy=road[3]-ay;
+      const t=Math.max(0,Math.min(1,((px-ax)*dx+(pz-ay)*dy)/(dx*dx+dy*dy)));
+      const ex=px-ax-dx*t,ey=pz-ay-dy*t,limit=Math.min(closest,road[4]*unit/2+setback);
+      if((ex*ex+ey*ey)*unit*unit>limit*limit*1.000001)continue;
+      const d=Math.hypot(ex,ey)*unit;
       if(d>=closest||d>road[4]*unit/2+setback)continue;
+      const hit={x:ax+dx*t,y:ay+dy*t};
       const vx=hit.x*unit-x,vz=hit.y*unit-z;
       if(!designated&&(vx*nx+vz*nz<.64*d||
         Math.abs((road[2]-road[0])*nx+(road[3]-road[1])*nz)>.68*road[5].d))continue;
       // A party wall may be near a road on the far side of another building.
       if(!designated&&d>1){
         const offset=.25,span=d-offset;
-        if(obstructed({x:x+vx*(offset+span/2)/d,z:z+vz*(offset+span/2)/d,y:1.6,
-          w:span,h:.1,d:.06,angle:-Math.atan2(vz,vx)}))continue;
+        if(streetDecide.replay?streetDecide.take():streetDecide.put(obstructed({x:x+vx*(offset+span/2)/d,z:z+vz*(offset+span/2)/d,y:1.6,
+          w:span,h:.1,d:.06,angle:-Math.atan2(vz,vx)})))continue;
       }
       closest=d;street=road;
     }
@@ -130,12 +170,18 @@ export function createSignLayout(){
     }
     return exterior;
   }
+  // R2 boot：登記過的固定物（座標量化到公分後混在一起），是招牌排版烘焙資料簽章的一部分
+  let fixtureHash=0x811c9dc5,fixtureCount=0;
   function obstacle(kind,shape,color,x,y,z,w,h,d,angle=0){
     // Ground furniture is below the signs. Reserve elevated awnings, balconies and AC units.
     if(shape!=='box'||y+h/2<=2.3||y-h/2>=16)return;
-    const fixture={x,y,z,w,h,d,angle};
-    indexBox(obstacles,fixture);
-    if(h<.5&&w>1.2&&d>.85)indexBox(awnings,fixture);
+    fixtureHash=Math.imul(Math.imul(Math.imul(fixtureHash^Math.round(x*100),16777619)^Math.round(z*100),16777619)^Math.round(y*100+w*10+h*10+d*10),16777619);
+    fixtureCount++;
+    if(h<.5&&w>1.2&&d>.85){
+      const fixture={x,y,z,w,h,d,angle};
+      solid(x,y,z,w,h,d,angle,fixture);
+      indexBox(awnings,fixture);
+    }else solid(x,y,z,w,h,d,angle);
   }
   // Sight lines from street eye height to both lower corners catch a fascia hidden behind
   // a long arcade eave even when the panel and the roof have disjoint bounding boxes.
@@ -165,18 +211,34 @@ export function createSignLayout(){
     // A tall balcony can consume the second-floor fascia band. Leave that slot empty above it.
     if(style==='upper'&&bottom>(shop.modern||shop.source==='mall'?7.65:6.65))return null;
     if(bottom<.25||(!aboveRoof&&bottom+h>shop.top-.04)||Math.abs(offset)+alongWidth/2>span/2-.04)return null;
+    // 第三輪記憶體：讀烘焙資料時先看答案，放不下的就不必建這個物件（全城幾十萬次嘗試，多數放不下；
+    // 這些物件活過新生代才死，要等完整回收才清得掉）。答案的讀取順序與原本相同。
+    if(decide.replay){
+      if(decide.take())return null;
+      if(projecting&&decide.take())return null;
+    }
     const p={x:x+nx*reach+nz*offset,z:z+nz*reach-nx*offset,y:bottom+h/2,
       w,h,d,angle:Math.atan2(nx,nz)+(projecting?Math.PI/2:0),plate,style,shop};
-    if(obstructed(p)||behindAwning(p)||occupied.any(p.x,p.z,Math.hypot(w,d)/2,other=>boxesOverlap(p,other)))return null;
-    if(projecting){
+    // R2 boot：「這塊招牌放不放得下」是排版最花時間的判斷（查建物高度、遮雨棚視線、和已放的招牌比對）。
+    // 有烘焙資料時照順序讀答案（decide.replay），不必查，也就不必維護只給這些查詢用的索引（occupied、blades）。
+    if(!decide.replay&&decide.put(obstructed(p)||behindAwning(p)||occupied.any(p.x,p.z,Math.hypot(w,d)/2,other=>boxesOverlap(p,other))))return null;
+    if(projecting&&!decide.replay){
       // Measure the gap between blade footprints, including blades on adjacent angled faces.
-      if(blades.any(p.x,p.z,1.2+w/2,b=>bladeGap(p,b)<1.2))return null;
+      if(decide.put(blades.any(p.x,p.z,1.2+w/2,b=>bladeGap(p,b)<1.2)))return null;
       indexBox(blades,p);
     }
-    panels.push(p);indexBox(occupied,p);
+    panels.push(p);
+    if(!decide.replay)indexBox(occupied,p);
     return p;
   }
+  let decide=null; // arrange() 開始時開啟；fit 只在 arrange 裡被呼叫
   function arrange(){
+    streetDecide.end(); // 店面都登記完了
+    // 簽章：地圖、登記過的固定物、每個店面的位置與所臨的路（量化到公分，各瀏覽器三角函數末位的差異不影響）
+    let shopHash=0x811c9dc5;
+    for(const s of shops)shopHash=Math.imul(Math.imul(Math.imul(shopHash^Math.round(s.x*100),16777619)^Math.round(s.z*100),16777619)^
+      (Math.round(s.top*100)+s.bay*7+s.bays*131+(s.street?(s.street[5].way.id??-1):-2)),16777619);
+    decide=decisions('signLayout',signature().text(worldSignature).add(fixtureCount).add(fixtureHash).add(shops.length).add(shopHash).done());
     // Adjacent end bays on two faces of a building use different printed plates.
     const corners=new Map();
     for(const shop of shops){
@@ -294,7 +356,7 @@ export function createSignLayout(){
         for(const reach of [.20,.65,1.25,1.85,2.3,2.9,3.6,4.3]){
           const mount=y+h*.84,foot=Math.min(s.top-.55,y-.18),postDepth=.12;
           const frame=bar(t,reach-postDepth/2-.0001,(foot+mount)/2,.12,mount-foot,postDepth);
-          if(obstructed(frame)||occupied.any(frame.x,frame.z,.12,b=>boxesOverlap(frame,b)))continue;
+          if(decide.replay?decide.take():decide.put(obstructed(frame)||occupied.any(frame.x,frame.z,.12,b=>boxesOverlap(frame,b))))continue;
           // Each rail runs from the outermost solid wall/eave to the post. A recessed
           // shop under a deep canopy can therefore use the structural edge of the canopy.
           const rails=[];
@@ -303,16 +365,16 @@ export function createSignLayout(){
             let low=0,high=end;
             for(let i=0;i<9;i++){
               const mid=(low+high)/2,probe=bar(t,(mid+end)/2,at,.09,.085,end-mid);
-              if(obstructed(probe))low=mid;else high=mid;
+              if(decide.replay?decide.take():decide.put(obstructed(probe)))low=mid;else high=mid;
             }
             const length=end-high;
             if(length>.002)rails.push(bar(t,high+length/2,at,.09,.085,length));
           }
-          if(rails.some(r=>occupied.any(r.x,r.z,r.d/2+.1,b=>boxesOverlap(r,b))))continue;
+          if(decide.replay?decide.take():decide.put(rails.some(r=>occupied.any(r.x,r.z,r.d/2+.1,b=>boxesOverlap(r,b)))))continue;
           const p=fit(s,w,h,y,t,plate,'vertical',reach+w/2,true,true);
           if(!p)continue;
           s.blade=p;p.frame=[frame,...rails];
-          for(const part of p.frame)indexBox(obstacles,part);
+          for(const part of p.frame)solidBox(part);
           return true;
         }
       }
@@ -390,7 +452,23 @@ export function createSignLayout(){
         framedBlade(n);
       }
     }
+    decide.end();
+    // 比對工具用（tests/evidence/perf/scene-digest）：排版結果的摘要。招牌是貼圖載完才掛上場景的，場景雜湊看不到它。
+    if(globalThis.__DC_DIGESTS__){
+      const digest=signature().add(panels.length),shopIndex=new Map(shops.map((shop,i)=>[shop,i]));
+      for(const p of panels){
+        digest.add(p.x).add(p.y).add(p.z).add(p.w).add(p.h).add(p.d).add(p.angle).add(p.plate).text(p.style).add(p.onRoof?1:0).add(shopIndex.get(p.shop));
+        for(const f of p.frame??[])digest.add(f.x).add(f.y).add(f.z).add(f.w).add(f.h).add(f.d).add(f.angle);
+      }
+      globalThis.__DC_DIGESTS__.signLayout=digest.done();
+    }
     return panels;
   }
-  return {frontage,obstacle,arrange,shops,obstructed,behindAwning};
+  // 第三輪記憶體：排版做完、之後不再查遮擋時呼叫（neon-street.js 的 finish）。等待中的固定物清單最後有 14 MB，
+  // 讀烘焙資料時整個排版都沒用到它，放著要等完整回收才清得掉；這裡直接歸還。
+  function release(){
+    freeBuffer(waitingValues);
+    waitingValues=new Float64Array(0);waitingCount=0;waitingObjects.clear();
+  }
+  return {frontage,obstacle,arrange,shops,obstructed,behindAwning,release};
 }

@@ -1,6 +1,7 @@
-import * as T from '../vendor/three.module.min.js?v=3501bbea';
-import {TextureLoader} from './city-primitives.js?v=3501bbea'; // 手機貼圖減半
-import {toWorld,metersPerUnit as unit,buildingHeightAt} from '../world.mjs?v=3501bbea';
+import * as T from '../vendor/three.module.min.js?v=13a65466';
+import {TextureLoader} from './city-primitives.js?v=13a65466'; // 手機貼圖減半
+import {releaseSource,uploadInstances} from './gpu-only.js?v=13a65466';
+import {toWorld,metersPerUnit as unit,buildingHeightAt} from '../world.mjs?v=13a65466';
 
 // Vehicles face local +X. Bake small parts into one vertex-coloured surface per
 // finish, so wheels, turbine vanes and hardware don't each submit a draw call.
@@ -195,6 +196,7 @@ export function createFeaturedCars(scene,glow){
   const ready=new Promise(resolve=>{textureReady=resolve;});
   const atlas=new TextureLoader().load(new URL('../../../assets/tex/featured-car-wraps.webp',import.meta.url).href,textureReady,undefined,()=>textureReady(null));
   atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4;
+  releaseSource(atlas); // 第二輪記憶體：上傳後放掉來源畫布
   const metal=new T.MeshStandardMaterial({vertexColors:true,metalness:.32,roughness:.33});
   const luminous=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false});
   const vinyl=new T.MeshStandardMaterial({map:atlas,roughness:.44,side:T.DoubleSide,emissiveMap:atlas,emissive:'#ffffff',emissiveIntensity:.18});
@@ -204,7 +206,7 @@ export function createFeaturedCars(scene,glow){
   function batch(geometry,material,count){
     const mesh=new T.InstancedMesh(geometry,material,count);
     mesh.name='featured-car-batch';mesh.count=0;mesh.visible=false;
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);batches.push(mesh);return mesh;
+    uploadInstances(mesh);scene.add(mesh);batches.push(mesh);return mesh; // 標成動態緩衝（此時 count 是 0，不上傳）
   }
   const cars=[0,1,2,3].map(style=>{
     const mesh=vehicle(style);
@@ -274,8 +276,7 @@ export function createFeaturedCars(scene,glow){
     electric,
     finish(){
       for(const mesh of batches)if(mesh.count){
-        mesh.computeBoundingSphere();mesh.visible=true;mesh.instanceMatrix.needsUpdate=true;
-        if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+        mesh.computeBoundingSphere();mesh.visible=true;uploadInstances(mesh); // 只傳用到的那幾個位置
       }
     },
     dispose(){

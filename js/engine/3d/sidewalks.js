@@ -1,7 +1,7 @@
-import {paving,pavingHeight,pavingPoint,curbWidth,fillets,surfaceAt} from '../sidewalks.mjs?v=3501bbea';
-import {metersPerUnit as unit} from '../world.mjs?v=3501bbea';
+import {paving,pavingHeight,pavingPoint,curbWidth,fillets,surfaceAt,ensureCut,hasCut} from '../sidewalks.mjs?v=13a65466';
+import {metersPerUnit as unit} from '../world.mjs?v=13a65466';
 
-import {subtractConvex,subtractRectangle} from '../paving-geometry.mjs?v=3501bbea';
+import {subtractConvex,subtractRectangle} from '../paving-geometry.mjs?v=13a65466';
 
 // P2 perf：同樣的切割順序與三角化，只是改用迴圈、不再每步建立閉包與展開陣列；送進 buffer 的參數逐位元相同。
 const cornerUv=[[0,0],[0,0],[0,0],[0,0]];
@@ -34,6 +34,7 @@ function clippedQuad(buf,s,points,color,u,v){
 // P2 perf：可只畫一部分（某個區塊）的鋪面與圓角；預設照舊畫全部，順序不變。
 export function drawSidewalks(batch,pavingList=paving,filletList=fillets){
   for(const s of pavingList){
+    ensureCut(s); // R2 boot：圓角切割改成用到才算
     const sidewalk=s.kind==='sidewalk',ramp=s.kind==='ramp';
     const deck=batch(s.x,s.z,'paving');
     const vertex=(t,d,offset=0)=>{
@@ -60,7 +61,7 @@ export function drawSidewalks(batch,pavingList=paving,filletList=fillets){
   }
   // A25 asphalt where a corner was rounded, and the kerb face along the arc.
   for(const f of filletList){
-    if(!f.cut.length)continue;
+    if(!hasCut(f))continue;
     const road=batch(f.x,f.z,'road'),stone=batch(f.x,f.z,'curb');
     const at=([x,z],y)=>[x,y,z],uv=([x,z])=>[x/4.2,z/4.2];
     for(const tri of f.triangles)road.triangle(...tri.map(p=>at(p,.019)),'#e9e6e2',...tri.map(uv));

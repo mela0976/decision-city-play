@@ -55,11 +55,18 @@ export function setUploader(fn){uploader=fn;}
 export function preload(texture){
   warm(()=>{if(uploader&&texture.image)uploader(texture);});
 }
+// P3：渲染器整個重建（WebGL context 還回來）時，舊渲染器排的工作都不必做了
+export function reset(){jobs.length=0;warmJobs.length=0;}
 // 測試用：立刻依序做完所有排隊中的工作（含暖身）
+let flushing=false;
 export function drain(){
-  open=true;
-  while(jobs.length||warmJobs.length){
-    const job=warmJobs.length?warmJobs.shift():jobs.shift();
-    job();
-  }
+  open=true;flushing=true;
+  try{
+    while(jobs.length||warmJobs.length){
+      const job=warmJobs.length?warmJobs.shift():jobs.shift();
+      job();
+    }
+  }finally{flushing=false;}
 }
+// 正在 drain()：分成好幾件、中間會等畫面的工作（遠景外殼一次建一個網格、等它上傳完再建下一個）這時不要等，接著做完
+export const draining=()=>flushing;

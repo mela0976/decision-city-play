@@ -21,6 +21,17 @@ dialog.sheet--wide {
   inline-size: min(94vw, 66rem);
 }
 
+/* 橫放手機的瀏海在左右兩側：面板不伸進去 */
+dialog.sheet {
+  max-inline-size: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 1rem);
+}
+
+/* 面板本身拿到鍵盤焦點（內容比面板高、可以用方向鍵捲動時）也看得到焦點框 */
+dialog.sheet:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
 /* 背景壓暗但不模糊，最底下那一條完全不蓋：選單開著時，地圖的標誌與資料來源標註仍然看得到 */
 dialog.sheet::backdrop {
   background: linear-gradient(180deg, rgb(3 5 8 / 0.74) 0, rgb(3 5 8 / 0.74) calc(100% - var(--attr-h) - 1.5rem), transparent calc(100% - var(--attr-h)));
@@ -141,7 +152,7 @@ html.grandma dialog.sheet {
 
 .page-no {
   font-family: var(--mono);
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
   letter-spacing: 0.08em;
   opacity: 0.7;
 }
@@ -174,7 +185,7 @@ html.grandma dialog.sheet {
 .page-blank {
   grid-column: 1 / -1;
   place-self: center;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   letter-spacing: 0.3em;
   opacity: 0.6;
 }
@@ -215,7 +226,7 @@ html.grandma dialog.sheet {
 }
 
 .slide-source {
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   opacity: 0.7;
 }
 
@@ -277,21 +288,25 @@ html.grandma dialog.sheet {
   gap: 1rem;
 }
 
-.elder-controls legend {
-  margin-block-end: 0.4rem;
-  font-size: 0.86rem;
-  letter-spacing: 0.14em;
-  color: var(--muted);
+/* 「底圖」「選一句話」「聲音」「語言」這幾個分組標題：縮圖、句子、滑桿與語言鈕本身就看得出是什麼，
+   畫面上不顯示，留給讀屏當分組名稱 */
+.elder-controls legend,
+.menu-sound legend,
+.menu-lang legend {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .elder-bases {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-}
-
-.elder-bases legend {
-  inline-size: 100%;
 }
 
 .elder-base {
@@ -457,7 +472,7 @@ html.grandma dialog.sheet {
   }
 
   .page-title {
-    font-size: 0.86rem;
+    font-size: var(--fs-sm);
     -webkit-line-clamp: 2;
     line-clamp: 2;
   }
@@ -496,15 +511,6 @@ html.grandma dialog.sheet {
   border-block-start: 1px solid var(--line);
 }
 
-.menu-sound legend {
-  float: inline-start;
-  inline-size: 100%;
-  margin-block-end: 0.2rem;
-  font-size: 0.86rem;
-  letter-spacing: 0.24em;
-  color: var(--muted);
-}
-
 .volume {
   display: grid;
   grid-template-columns: 3.2em minmax(0, 1fr) 2.6em;
@@ -536,10 +542,6 @@ html.grandma dialog.sheet {
     margin-block-start: 0.5rem;
     padding-block-start: 0.4rem;
   }
-
-  .menu-sound legend {
-    display: none;
-  }
 }
 
 /* 選單裡的語言切換（外框同聲音設定） */
@@ -549,17 +551,7 @@ html.grandma dialog.sheet {
   border-block-start: 1px solid var(--line);
 }
 
-.menu-lang legend {
-  float: inline-start;
-  inline-size: 100%;
-  margin-block-end: 0.4rem;
-  font-size: 0.86rem;
-  letter-spacing: 0.24em;
-  color: var(--muted);
-}
-
 .lang-row {
-  clear: both; /* 語言標題是 float，沒有清除會把整排按鈕擠成 0 寬 */
   inline-size: 100%;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -569,7 +561,7 @@ html.grandma dialog.sheet {
 /* 英日版：書名與章節名是譯名的註記 */
 .translated-note {
   margin-block-start: 1rem;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 
@@ -624,9 +616,8 @@ html.grandma dialog.sheet {
 .menu-version {
   margin: 0.8rem 0 0;
   font-family: var(--mono);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   color: var(--muted);
-  opacity: 0.75;
   text-align: end;
 }
 
@@ -641,45 +632,6 @@ html.grandma dialog.sheet {
 
 .manual-actions .manual-close {
   margin: 0;
-}
-
-/* ── 錯誤卡：不擋遊戲的一張卡（popover，疊在最上層），三個按鈕 ── */
-.oops {
-  position: fixed;
-  inset: max(var(--top), 12vh) auto auto 50%;
-  translate: -50% 0;
-  margin: 0;
-  inline-size: min(31rem, calc(100vw - 2 * var(--edge)));
-  padding: 1rem 1.1rem 1.1rem;
-  border: 1px solid var(--line-strong);
-  border-inline-start: 4px solid var(--red);
-  border-radius: 3px;
-  background: var(--panel-solid);
-  color: var(--text);
-  font-family: var(--font);
-  box-shadow: 0 18px 50px rgb(0 0 0 / 0.6);
-}
-
-.oops h2 {
-  margin: 0 0 0.3rem;
-  font-size: 1.25rem;
-}
-
-.oops p {
-  margin: 0 0 0.9rem;
-  color: var(--muted);
-  font-size: 1rem;
-  line-height: 1.5;
-}
-
-.oops-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.oops-actions .btn {
-  flex: 1 1 auto;
 }
 
 /* ── 2026 評審速覽：書的主旨＋兩個動作，下面是整本目錄（頁碼｜篇名、作者、摘要、在哪一關）── */
@@ -752,7 +704,7 @@ html.grandma dialog.sheet {
 }
 
 .judge-count {
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   letter-spacing: 0;
   color: var(--muted);
 }
@@ -766,12 +718,20 @@ html.grandma dialog.sheet {
   display: grid;
   grid-template-columns: 2.4rem minmax(0, 1fr);
   gap: 0 0.7rem;
-  padding-block: 0.6rem 0.75rem;
+  padding-block: 0.3rem 0.75rem;
   border-block-end: 1px solid var(--line);
 }
 
+/* 22 篇目錄：還沒捲到的列先不排版、不繪製（第一組前幾列一打開就看得到，照常畫）。
+   估的高度＝篇名一行＋作者一行＋摘要兩行＋關卡標籤 */
+.judge-section:not(:first-child) .judge-row,
+.judge-row:nth-child(n + 4) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto calc(var(--tap) + 0.88rem * 1.45 + 0.95rem * 1.55 * 2 + 3.2rem);
+}
+
 .judge-page {
-  padding-block-start: 0.3rem;
+  padding-block-start: 0.7rem;
   font-family: var(--mono);
   font-size: 0.95rem;
   text-align: end;
@@ -792,13 +752,20 @@ html.grandma dialog.sheet {
   line-height: 1.4;
 }
 
+/* 篇名是展開摘要的按鈕：整列高度至少一個觸控目標 */
 .judge-title {
-  display: block;
+  display: flex;
+  align-items: center;
   inline-size: 100%;
+  min-block-size: var(--tap);
   padding: 0.15rem 0;
   border: 0;
   background: none;
   text-align: start;
+}
+
+.judge-title:focus-visible {
+  outline-offset: -2px;
 }
 
 .judge-title:hover {
@@ -809,7 +776,7 @@ html.grandma dialog.sheet {
   display: flex;
   flex-wrap: wrap;
   gap: 0.1rem 1rem;
-  font-size: 0.88rem;
+  font-size: var(--fs-sm);
   line-height: 1.45;
   color: var(--muted);
 }
@@ -841,7 +808,7 @@ html.grandma dialog.sheet {
   padding: 0.1rem 0.5rem;
   border: 1px solid var(--line);
   border-radius: 3px;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--stone);
 }
@@ -870,5 +837,51 @@ html.grandma dialog.sheet {
 @media (min-width: 900px) and (min-height: 481px) {
   .judge-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 提案的頁標題不截斷：長的（英日文）就讓那一頁長高，同一列的頁一起對齊 */
+.page-title {
+  display: block;
+  overflow: visible;
+}
+
+/* 標題、年度選擇與結局沒有地圖標註要露出來：背景整面壓暗，底下的按鈕不會從面板下緣露出一截 */
+body:is([data-phase="title"], [data-phase="ending"], [data-phase="boot"]) dialog.sheet::backdrop {
+  background: rgb(3 5 8 / 0.8);
+}
+
+/* 筆電高度（900、768 這一級）的選單：一欄排到底比面板高，語言鈕要捲下去才看得到。
+   排成兩欄——左邊是動作，右邊是聲音與語言——一眼看得完，不必捲 */
+@media (min-width: 761px) and (min-height: 481px) and (max-height: 960px) {
+  dialog#menu.sheet {
+    inline-size: min(92vw, 52rem);
+  }
+
+  #menu[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-content: start;
+    column-gap: 1.8rem;
+  }
+
+  #menu > h2 {
+    grid-column: 1 / -1;
+  }
+
+  #menu > .menu-list {
+    grid-column: 1;
+    grid-row: 2 / span 6;
+    align-content: start;
+  }
+
+  #menu > :is(.menu-sound, .menu-lang, .menu-note, .menu-version) {
+    grid-column: 2;
+  }
+
+  /* 聲音在右欄最上面：和左欄第一顆按鈕齊頭，不必再畫分隔線 */
+  #menu > .menu-sound {
+    padding-block-start: 0;
+    border-block-start: 0;
   }
 }

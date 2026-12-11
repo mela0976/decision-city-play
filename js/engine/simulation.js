@@ -1,23 +1,23 @@
-import {carLength,carWidth,carParking,carTerrain,narrowLane,forwardCarSpace} from './drive-car.mjs?v=3501bbea'; // A26
-import {carriagewayAt,curbContact,laneTouchdown,pedestrianEntrance,surfaceAt} from './sidewalks.mjs?v=3501bbea'; // A24
-import {towerBlocksHop} from './tower-structures.mjs?v=3501bbea'; // A23 towers: test aerial clearance only
-import {venues,venuePoint,activeVenue,atVenueMouth} from './venue-entrances.mjs?v=3501bbea'; // A27
-import {nearOfficeDoor,officeDoor,officeLeaf} from './office-entrance.mjs?v=3501bbea';
-import {createFeaturedTraffic} from './featured-traffic.mjs?v=3501bbea'; // A22 featured traffic
-import {createImpact,impactTarget} from './impact.mjs?v=3501bbea';
-import {eveningPlazaWalks,marketColliders,nightMarketOpen} from './night-market.mjs?v=3501bbea'; // A23 night
-import {fixtureColliders} from './fixtures.mjs?v=3501bbea';
-import {neonDistrict} from './neon-districts.mjs?v=3501bbea'; // A22 shopping-street foot traffic
-import {entranceWindows,locationRadius,obstructsEntrance} from './actor-entrances.mjs?v=3501bbea';
-import {districtWalks,pedestrianTarget,walkScheduled} from './actor-streets.mjs?v=3501bbea';
-import {streetCrowds} from './crowds.mjs?v=3501bbea';
-import {occupancy,radius,colliderRadius,sweep} from './collision.mjs?v=3501bbea';
-import {crossings,crossingForNode,signalGroup,signalState,junctionById,gateAhead,waitSeconds} from './street-crossings.mjs?v=3501bbea';
-import { blocked, byId, inBuilding, buildingHeightAt, worldContact, toWorld, locations, metersPerUnit, nearestOnRoad, roadAt, random, scooterSpeed,roadNodes,roadOptions,roads } from './world.mjs?v=3501bbea';
-import {planRide,aroundObstacle,rightLane,rideLength,rideCruiseSpeed,ridePace,timedCruise} from './navigation.js?v=3501bbea';
-import {planFlight} from './flight-path.mjs?v=3501bbea';
-import { touchControls } from './overlay.js?v=3501bbea';
-import {setLabels,placeLabel} from './labels.mjs?v=3501bbea'; // i18n
+import {carLength,carWidth,carParking,carTerrain,narrowLane,forwardCarSpace} from './drive-car.mjs?v=13a65466'; // A26
+import {carriagewayAt,curbContact,laneTouchdown,pedestrianEntrance,surfaceAt} from './sidewalks.mjs?v=13a65466'; // A24
+import {towerBlocksHop} from './tower-structures.mjs?v=13a65466'; // A23 towers: test aerial clearance only
+import {venues,venuePoint,activeVenue,atVenueMouth} from './venue-entrances.mjs?v=13a65466'; // A27
+import {nearOfficeDoor,officeDoor,officeLeaf} from './office-entrance.mjs?v=13a65466';
+import {createFeaturedTraffic} from './featured-traffic.mjs?v=13a65466'; // A22 featured traffic
+import {createImpact,impactTarget} from './impact.mjs?v=13a65466';
+import {eveningPlazaWalks,marketColliders,nightMarketOpen} from './night-market.mjs?v=13a65466'; // A23 night
+import {fixtureColliders} from './fixtures.mjs?v=13a65466';
+import {neonDistrict} from './neon-districts.mjs?v=13a65466'; // A22 shopping-street foot traffic
+import {entranceWindows,locationRadius,obstructsEntrance} from './actor-entrances.mjs?v=13a65466';
+import {districtWalks,pedestrianTarget,walkScheduled} from './actor-streets.mjs?v=13a65466';
+import {streetCrowds} from './crowds.mjs?v=13a65466';
+import {occupancy,radius,colliderRadius,sweep} from './collision.mjs?v=13a65466';
+import {crossings,crossingForNode,signalGroup,signalState,junctionById,gateAhead,waitSeconds} from './street-crossings.mjs?v=13a65466';
+import { blocked, byId, inBuilding, buildingHeightAt, worldContact, toWorld, locations, metersPerUnit, nearestOnRoad, roadAt, random, scooterSpeed,roadNodes,roadOptions,roads } from './world.mjs?v=13a65466';
+import {planRide,aroundObstacle,walkRoute,rightLane,rideLength,paceFor,arrivalLimit,rideAccel,rideBrake,rideCrawl,quoteRide,routeGates,requestGreen,autoRideTargetSeconds,autoRideGraceSeconds,autoWalkPace,autoWalkSeconds,turnBoxSeconds} from './navigation.js?v=13a65466';
+import {planFlight} from './flight-path.mjs?v=13a65466';
+import { touchControls } from './overlay.js?v=13a65466';
+import {setLabels,placeLabel} from './labels.mjs?v=13a65466'; // i18n
 
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const angleDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
@@ -162,7 +162,7 @@ function driveSegment(car,edge) {
   car.end={x:end.x+lane.x,y:end.y+lane.y};
   // 車道線起點（laneAim 沿 laneStart→end 這條線跟車道）。一律換新物件、不原地修改：addCar 只淺拷貝種子
   car.laneStart={x:start.x+lane.x,y:start.y+lane.y};
-  car.dodge=null;
+  car.dodge=null;car.rejoin=false;
   return car.laneStart;
 }
 // 平移整條車道線（單行道繞過障礙、單行道並排起步的機車隊伍：沿新的那一條走到路段終點）；換新物件，不影響共用的種子
@@ -186,7 +186,10 @@ function laneAim(car){
   if(car.dodge&&along>car.dodge.until)car.dodge=null;
   const look=(car.scooter?2.2:3)*speedUnits+car.speed*.4; // 慢速時看近一點、轉得急一點（路口起步要先閃開對向車頭），快的時候看遠一點、併得順
   // 單行道沒有對向車，沒有閃避時照舊直接瞄準終點（多車道的單行幹道上，轉彎進來的車會散在幾條車道上，不會全擠在同一條線）
-  if(along+look>=len&&!car.dodge||!car.dodge&&!(car.roadEdge?.forward&&car.roadEdge?.reverse))return e;
+  // 兩段式左轉離開待轉格（car.rejoin）：待轉格在路口遠端的右側角落，離下一段路的車道線可以有 5 公尺。單行道平常直接瞄準路段終點，
+  // 從待轉格拉一條直線過去會貼著轉角的人行道走（捷運站旁 (1385,1499) 那個路口一路擦到路緣）；先併回車道線，回到線上才照平常的走法
+  if(car.rejoin&&Math.abs(-(car.x-s.x)*uy+(car.y-s.y)*ux)<.3*speedUnits)car.rejoin=false;
+  if(along+look>=len&&!car.dodge||!car.dodge&&!car.rejoin&&!(car.roadEdge?.forward&&car.roadEdge?.reverse))return e;
   // 閃避主角時，側移要在 entry 之前就移好：瞄準 entry 前 lead（最多 1.5 公尺）的那一點；離那一點不到 1 公尺之後，
   // 到 entry 為止都瞄準側移那一條上前方 1 公尺（不往前看 look 那麼遠），開過 entry 才改沿側移那一條往前看。
   // 原本瞄準 entry 本身、前 1.5 公尺就改成往前看，到主角旁邊時還差 0.1～0.2 公尺沒移到位，間隔比計畫的少；
@@ -520,6 +523,8 @@ function clearWalkingPath(walker){
 // P2 perf：碰撞查詢只讀 mode/heading/scooter/width/service/ignore，用同一個探針物件代替每次展開整台車（{...car}）。
 // hit() 不會留住這個物件，所以重複使用不影響結果。
 const probeBody={mode:undefined,heading:0,scooter:undefined,width:undefined,service:undefined,ignore:null};
+// 車道上行駛或停等的車（不含停在路邊的車、撞翻的車）：自動前往的機車擠過去時不擋的對象
+const laneVehicle=item=>item.kind==='vehicle'&&!item.body?.parked&&item.body?.type!=='parked'&&!item.body?.impact;
 function carProbe(car,heading){
   probeBody.mode=car.mode;probeBody.heading=heading;probeBody.scooter=car.scooter;
   probeBody.width=car.width;probeBody.service=car.service;probeBody.ignore=car;
@@ -540,7 +545,9 @@ function advanceCar(car,dt,player,clock,space,passage,flow) {
   const aheadX=player.x-car.x,aheadY=player.y-car.y;
   const ahead=aheadX*Math.cos(heading)+aheadY*Math.sin(heading);
   const across=aheadX*Math.sin(heading)-aheadY*Math.cos(heading);
-  const yielding=player.skin==='grandma'&&ahead>0&&ahead<124&&Math.abs(across)<37;
+  // 車讓行人：自動前往的步行段（走到上車點、下車走到門口，flow.walker）主角就在車前面時，車停下來等他走過去。
+  // 原本只禮讓阿嬤；一般主角下車後，旁邊同向慢慢開的貨車一路擋在他和門口之間，他沿著車身繞了 8 秒才進門（datalab→studio 27.7 秒）
+  const yielding=(player.skin==='grandma'||flow.walker)&&ahead>0&&ahead<124&&Math.abs(across)<37;
   const junction=roadNodes[car.node],gap=Math.hypot(x-car.x,y-car.y);
   const r=colliderRadius(car);
   if(car.roadKind==null){
@@ -561,7 +568,7 @@ function advanceCar(car,dt,player,clock,space,passage,flow) {
       car.heading=yaw;car.speed=dt?distance(car,moved)/dt:0;car.x=moved.x;car.y=moved.y;return;
     }
     if(waitSeconds(turn.j,turn.group,clock,flow.time)>0){car.speed=0;car.redWait=true;return;}
-    car.turnStage=null;driveSegment(car,turn.next);return;
+    car.turnStage=null;driveSegment(car,turn.next);car.rejoin=true;return;
   }
   // A25 stall clock: time since the car last made 0.5 m of progress, outside red-light waits.
   // Creeping a few millimetres per frame behind an obstacle still counts as stalled.
@@ -662,10 +669,13 @@ function advanceCar(car,dt,player,clock,space,passage,flow) {
       if(room!==Infinity)car.hold=red?'red':!exit?'exit':!compatible?'reserve-active':!first?'reserve-queue':'approach';
     }
   }
-  const near=passage&&Math.hypot(car.x-passage.x,car.y-passage.y)<280;
+  // close：主角身邊 29 公尺內（原本的範圍），在主角路線上的車會往旁邊讓。
+  // near：再加上主角接下來約 2 秒會騎到的路段（passage 的範圍框）——還沒進到那條路線上的車先在外面等主角過去，見 update() 的 passage
+  const close=passage&&Math.hypot(car.x-passage.x,car.y-passage.y)<280;
+  const near=close||passage&&car.x>passage.x0&&car.x<passage.x1&&car.y>passage.y0&&car.y<passage.y1;
   const inPassage=near&&(car===passage.blocker||corridorDistance(car,passage)<3.2/metersPerUnit);
   if(car.yieldMove&&car.yieldMove.until<=clock)car.yieldMove=null;
-  if(car.yieldMove&&car.yieldMove.until>clock&&near){
+  if(car.yieldMove&&car.yieldMove.until>clock&&close){
     const clear=corridorDistance(car,passage);
     if(clear>=3.4/metersPerUnit)return;
     const step=dt*27,move=car.yieldMove;
@@ -782,7 +792,7 @@ function advanceCar(car,dt,player,clock,space,passage,flow) {
   }
   const step=Math.min(gap,room,car.speed*dt);
   car.heading=priorHeading+clamp(angleDiff(heading,priorHeading),-dt*2.6,dt*2.6);
-  if(inPassage&&passage.priority&&passage.blocker===car&&!car.yieldMove){
+  if(close&&inPassage&&passage.priority&&passage.blocker===car&&!car.yieldMove){
     car.heading=priorHeading;
     const base=corridorDistance(car,passage);
     let action=null,high=0;
@@ -796,7 +806,7 @@ function advanceCar(car,dt,player,clock,space,passage,flow) {
     if(action){car.yieldMove=action;return;}
     car.heading=priorHeading+clamp(angleDiff(heading,priorHeading),-dt*2.6,dt*2.6);
   }
-  if(inPassage&&passage.priority){
+  if(close&&inPassage&&passage.priority){
       const clearance=corridorDistance(car,passage);
       const ux=Math.cos(priorHeading),uy=Math.sin(priorHeading),step=dt*32;
       for(const [dx,dy] of [[-uy,ux],[uy,-ux],[-ux,-uy],[ux,uy]]){
@@ -1037,6 +1047,41 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
     }
     return null;
   }
+  // 自動前往的步行段（走到上車點、下車走到門口）：先規劃一條繞開建築與固定物的路（navigation.js walkRoute）再沿路走。
+  // 只看固定障礙（車流、行人會走開，真的擋住時 footDetour 另外繞）。規劃時身體放大 1.6 倍（多留約 17 公分）：
+  // 路徑貼著牆角時，走的人只要偏一點就會被牆角卡住；窄到放大後過不去的地方再用 1.15 倍找一次
+  const footPose={mode:'foot',heading:0};
+  const footSolid=scale=>{const r=radius.foot*scale;return (x,y)=>Boolean(worldContact(x,y,r)||staticSpace.hit(x,y,r,footPose));};
+  const footWide=footSolid(1.6),footTight=footSolid(1.15);
+  const footPath=(from,to)=>walkRoute(from,to,footWide)??walkRoute(from,to,footTight);
+  const footLengths=new Map(); // 步行段實際要走多遠（單位）；走不到是 Infinity
+  let footRegistry=null;
+  function footReach(from,to){
+    if(footRegistry!==state.staticColliders){footRegistry=state.staticColliders;footLengths.clear();} // 固定物清單換了（街景載入）：量過的距離作廢
+    const key=[from.x,from.y,to.x,to.y].map(v=>Math.round(v/4)).join(',');
+    let length=footLengths.get(key);
+    if(length===undefined){
+      const path=footPath(from,to);
+      length=path?rideLength(from,path):Infinity;
+      if(footLengths.size>400)footLengths.clear();
+      footLengths.set(key,length);
+    }
+    return length;
+  }
+  const footLength=(from,to)=>{const length=footReach(from,to);return Number.isFinite(length)?length:distance(from,to);}; // 估時用：走不到就當直線
+  // 汽車挑上車點、停車點時量實際步行距離（drive-car.mjs carRoute）：上車是從人走到車道，下車是從停車點走到門口
+  const carWalks={
+    board:(from,mount)=>footReach(from,mount),
+    arrive:(stop,site)=>{const venue=venues.get(site.id);return footReach(stop,venue?venuePoint(venue,0,-1.05):entrances.get(site.id)??site);},
+  };
+  // 走到一半被人、車擋住：連同眼前的人車一起避開，重新找一條到 to 的路；找不到回傳 null（原地等對方走開）
+  function footDetour(to){
+    const pose={mode:'foot',heading:0,ignore:player};
+    const solid=scale=>{const r=radius.foot*scale;return (x,y)=>Boolean(worldContact(x,y,r)||trafficSpace.hit(x,y,r,pose));};
+    if(!clearPose(to.x,to.y,'foot',0))return null;
+    const options={margin:30*speedUnits,limit:6000};
+    return walkRoute(player,to,solid(1.6),options)??walkRoute(player,to,solid(1.15),options);
+  }
   const teslaLength=2.4*speedUnits,teslaWidth=1.06*speedUnits;
   function teslaContact(x,y,heading){
     const pose={width:teslaWidth,heading,ignore:teslaBody};
@@ -1164,42 +1209,149 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
   // 飛天車自動前往：拉高到巡航高度（12 公尺，高過車輛、路燈、路樹），沿汽車路線的街道飛過去，所以前面不管有什麼車都是直接飛過；
   // 接近終點時降到路面，降落在路邊再自動走到門口。手動飛行才是「遇到障礙才跳」。
   const CRUISE_ALTITUDE=12;
+  // 公司配車（就是那台飛行電動車）自動前往時被車流擋住、兩側又沒有車道可以超：直接離地，沿原本的路線飛過去，到了降落。
+  // 單線道上汽車超不了車，只能跟著車流每秒十公尺走，到不了 20–30 秒的目標（改前量測 42–240 秒）。
+  // setFlyingTesla 會取消自動前往、而且從車上起飛要先跳一段，所以這裡自己切換；路線、配速、抵達流程都照舊。
+  function liftOff(){
+    Object.assign(player,{vehicle:'flyingTesla',altitude:0});
+    state.cockpit=false;state.viewRevision++;
+    carSignal=null;carItinerary=null;detour=null;blocker=null;gateHold=null;liftDelay=0;
+    touchdown=null;flownFrom={x:player.x,y:player.y};landingChecked=false;landingMoves=0;
+    if(waitSignal)notifySignal(null,0);
+    velocityX=velocityY=0;
+  }
+  // 落點被占住時另找：20 公尺內的空車道，用「從現在位置飛過去」的車頭方向檢查放不放得下，越近、越在前方越好。
+  // 第二次以後（chase）：占住落點的常是正前方同向在開的車，再往前找只會一直追著它（datalab→studio 追了 3 秒），改成避開正前方
+  function landingSpot(next,chase=false){
+    let best=null,cost=Infinity;
+    for(let reach=1.5*speedUnits;reach<=20*speedUnits;reach+=1.5*speedUnits)for(let i=0;i<16;i++){
+      const x=next.x+reach*Math.cos(i*Math.PI/8),y=next.y+reach*Math.sin(i*Math.PI/8);
+      const heading=distance(player,{x,y})>2*speedUnits?Math.atan2(y-player.y,x-player.x):player.heading;
+      const turn=Math.abs(angleDiff(heading,player.heading));
+      const c=reach+(chase?turn+(turn<.6?12:0):turn*4)*speedUnits;
+      if(c>=cost||!carriagewayAt(x,y)||teslaContact(x,y,heading)||player.mode==='car'&&carTerrain(x,y,heading))continue;
+      best={x,y};cost=c;
+    }
+    return best;
+  }
   function cruiseAlong(dt){
-    while(route.length>1&&distance(player,route[0])<5*speedUnits)route.shift();
+    if(touchdown){ // 公司配車落地前的對正（見下面 touchdown 的說明）：貼著路面滑到定點、車頭轉順車道，放得下車身就落地
+      touchdown.time+=dt;
+      const gap=distance(player,touchdown),step=Math.min(gap,4*speedUnits*dt);
+      if(gap>0){player.x+=(touchdown.x-player.x)*step/gap;player.y+=(touchdown.y-player.y)*step/gap;}
+      player.heading+=clamp(angleDiff(touchdown.heading,player.heading),-3*dt,3*dt);
+      player.speed=dt?step/dt:0;
+      if(!carTerrain(player.x,player.y,player.heading)||touchdown.time>2.5){touchdown=null;arriveFlying();}
+      return;
+    }
+    // 路線點算「飛過了」：離它 5 公尺內（飛得快時放寬到一格多的距離），或已經越過它（沿上一段的方向看，點在後面、橫向 12 公尺內）。
+    // 原本只看 5 公尺：每秒兩百多公尺時一格就飛過頭，回頭又因為迴轉半徑 6 公尺繞不進 5 公尺內，會繞著同一點一直轉圈到不了
+    const reach=Math.max(5*speedUnits,paceNow*dt*1.2);
+    while(route.length>1){
+      const point=route[0];
+      let passed=distance(player,point)<reach;
+      if(!passed&&flownFrom){
+        const sx=point.x-flownFrom.x,sy=point.y-flownFrom.y,sl=Math.hypot(sx,sy);
+        passed=sl>0&&(player.x-point.x)*sx+(player.y-point.y)*sy>0&&Math.abs((player.y-point.y)*sx-(player.x-point.x)*sy)<sl*Math.max(12*speedUnits,reach*2);
+      }
+      if(!passed)break;
+      flownFrom=route.shift();
+    }
+    // 終點就在前面不遠、路線卻還要先飛過頭再折回來（汽車路線要開到下一個路口迴轉，才能停在門口那一側的車道）：
+    // 飛的不必迴轉，中間沒有建築就直接飛向終點。原本照著飛過頭、原地用每秒 2 公尺掉頭、再飛回來，多花 2–3 秒
+    //（公司配車 tvstation→breakfast 降落前在 (1169,3222) 折返）
+    // 只有公司配車這樣做：它落地前會把車頭轉順車道（touchdown）；飛行模式照原路線飛，從車道的方向進場才落得下去
+    if(route.length>1&&player.mode==='car'){
+      const end=route.at(-1),direct=distance(player,end);
+      let along=distance(player,route[0]);for(let i=1;i<route.length;i++)along+=distance(route[i-1],route[i]);
+      if(direct<60*speedUnits&&along>direct*1.3+10*speedUnits){
+        let clear=true;
+        for(let d=0;d<=direct&&clear;d+=2*speedUnits)clear=worldContact(player.x+(end.x-player.x)*d/direct,player.y+(end.y-player.y)*d/direct,teslaWidth)!=='building';
+        if(clear){flownFrom={x:player.x,y:player.y};route=[end];}
+      }
+    }
     const next=route[0],toNext=distance(player,next),last=route.length<=1;
     let remaining=toNext;for(let i=1;i<route.length;i++)remaining+=distance(route[i-1],route[i]);
     const altitude=player.altitude??0;
-    // 高度：平常巡航；離終點 8 公尺內降到 0，之間依斜率下降（約 27 公尺的下降距離）
-    let aim=Math.min(CRUISE_ALTITUDE,Math.max(0,(remaining*metersPerUnit-8)*.45));
-    if(aim<1.8&&teslaContact(player.x,player.y,player.heading))aim=2; // 落點有車或障礙：先在上面等，別落在別人身上
-    const rate=aim>altitude?6:8;
+    // 配速和地面的自動前往同一套（navigation.js）：依剩餘距離與剩餘秒數算巡航速度，最慢是原本的每秒 14 公尺
+    const base=14*speedUnits;
+    // 公司配車時間還很多時可以飛得比每秒 14 公尺慢（最慢 8）：抄近路之後剩下的路變短，照 14 飛會早到，整趟不到 20 秒。
+    // 飛行模式維持 14：進場太慢的話，落點旁有桌椅這類路邊物件時會被當成「落點被占住」懸停 1.2 秒再另找落點（office→rechao 多 4.7 秒）
+    const least=(player.mode==='car'?8:14)*speedUnits;
+    const planned=paceFor(remaining,Math.max(1.5,rideDue-state.clock),least,paceNow,8*speedUnits);
+    if(!cruiseCap)cruiseCap=Math.max(planned*1.5,base);
+    const must=paceFor(remaining,Math.max(1.5,rideDue-state.clock+autoRideGraceSeconds),least,paceNow,8*speedUnits); // 硬期限，見地面的自動前往
+    if(must>cruiseCap)cruiseCap=must;
+    cruise=Math.min(planned,cruiseCap);
+    const limit=arrivalLimit(remaining,cruiseCap,base);
+    // 高度：平常巡航；離終點 4 公尺內降到 0，之間依斜率下降。飛得越快越早開始降（至少 27 公尺，約最後 1.5 秒）
+    const descent=Math.max(27,Math.min(cruise,limit)*metersPerUnit*.9);
+    let aim=Math.min(CRUISE_ALTITUDE,Math.max(0,(remaining*metersPerUnit-4)*CRUISE_ALTITUDE/descent));
+    // 第三輪（2026-12-10，整趟 10–15 秒）：離落點 40 公尺時先看落點有沒有被占住，占住就先換到 20 公尺內、偏前方的空車道。
+    // 原本飛到落點上空才發現，懸停 1.2 秒、再用每秒 2 公尺掉頭飛去旁邊的空位，office→rechao 多 3.3 秒
+    if(last&&!landingChecked&&remaining<40*speedUnits){
+      landingChecked=true;
+      if(teslaContact(next.x,next.y,player.heading)){const spot=landingSpot(next);if(spot)route=[spot];}
+    }
+    if(aim<1.8&&teslaContact(player.x,player.y,player.heading)){ // 落點有車或障礙：先在上面等，別落在別人身上
+      aim=2;hoverTime+=dt;
+      // 等了 1.2 秒還是被占住（停著的車、攤位、人群不會自己走開）：改降在 20 公尺內最近一處空著的車道，不要一直懸在上面
+      // 第三輪（2026-12-10）：等 0.6 秒（原本 1.2），另找的落點偏向前方、用飛過去時的車頭方向檢查（landingSpot），不再挑到身後又得掉頭
+      if(last&&hoverTime>.6){
+        hoverTime=0;
+        const spot=landingSpot(next,landingMoves++>0);
+        if(spot)route=[spot];
+      }
+    }else hoverTime=0;
+    const rate=aim>altitude?Math.max(6,cruise*metersPerUnit*.2):10;
     player.altitude=aim>altitude?Math.min(aim,altitude+rate*dt):Math.max(aim,altitude-rate*dt);
     // 方向與速度：轉彎角度越大越慢；剛離地（高度不到 1 公尺）先不動；終點前放慢
     const want=Math.atan2(next.y-player.y,next.x-player.x),diff=angleDiff(want,player.heading);
-    player.heading+=clamp(diff,-2.2*dt,2.2*dt);
+    // 轉向：飛得越快轉得越快，迴轉半徑維持約 6 公尺，不會在街角甩出去飛進建築
+    const turnRate=Math.max(2.2,paceNow*metersPerUnit/6);
+    player.heading+=clamp(diff,-turnRate*dt,turnRate*dt);
     const finalApproach=remaining*metersPerUnit<15; // 最後一段已經在降落，不能再因為高度低就停住
     const lift=finalApproach?1:clamp((player.altitude-.8)/1.5,0,1),slow=finalApproach?.5:1;
-    const speed=14*speedUnits*lift*clamp(1.1-Math.abs(diff)*.6,.35,1)*slow;
+    // 收尾：照 arrivalLimit 減速；還沒降到地面就不能先到終點（剩餘距離／落地還要幾秒）
+    let pace=Math.min(cruise,limit)*lift*clamp(1.1-Math.abs(diff)*.6,.35,1);
+    if(finalApproach)pace=Math.min(pace,Math.max(base*.5,remaining/Math.max(.05,player.altitude/10)));
+    if(last&&remaining<20*speedUnits&&Math.abs(diff)>1)pace=Math.min(pace,2*speedUnits); // 終點在側後方：先慢下來把車頭轉過去，不繞著終點轉圈
+    else if(player.altitude>aim+1)pace=Math.min(pace,Math.max(base,remaining/Math.max(.05,(player.altitude-aim)/10)));
+    paceNow=pace>paceNow?Math.min(pace,paceNow+rideAccel(cruise,8*speedUnits)*dt):Math.max(pace,paceNow-rideBrake(cruiseCap)*1.3*dt);
+    const speed=paceNow;
     player.x+=Math.cos(player.heading)*speed*dt;player.y+=Math.sin(player.heading)*speed*dt;
     player.speed=speed;
-    if(last&&toNext<3*speedUnits&&player.altitude<.3)arriveFlying();
+    if(last&&toNext<3*speedUnits&&player.altitude<.3){
+      // 公司配車飛過來（liftOff）要落回車道上：終點是貼著路緣的停車位置，車身得順著車道才放得下。
+      // 飛的時候轉彎會切角，到終點時車頭常還斜著，車身壓到路緣就落不了地（原本就這樣懸著結束，人也沒下車）。
+      // 先找一個放得下的姿勢——終點順著最後一段路的方向，不行就在 12 公尺內另找——滑過去、轉正再落地。
+      if(player.mode==='car'&&carTerrain(player.x,player.y,player.heading)){
+        const along=flownFrom?Math.atan2(next.y-flownFrom.y,next.x-flownFrom.x):player.heading;
+        const spot=!carTerrain(next.x,next.y,along)?{x:next.x,y:next.y,heading:along}:
+          carParking({x:next.x,y:next.y,heading:along},(x,y,a)=>!teslaContact(x,y,a),12);
+        if(spot){touchdown={...spot,time:0};return;}
+      }
+      arriveFlying();
+    }
   }
   function arriveFlying(){
     route=null;
     if(!setFlyingTesla(false)){route=[];setRide(false,'arrived');return;} // 降落在最近的車道
     // 離入口 15 公尺內：下車、自動走到門口（和一般自動前往的最後一段一樣）
-    if(parkAtCurb(true))return;
+    if(parkAtCurb(true)){carWalk=true;return;} // 走到入口就算抵達（不必剛好站在鋪面上，原本常要等 8–12 秒的逾時）
     // 降落點離入口比較遠（例如降在大馬路邊）：照樣下車走過去
     const site=state.target,venue=venues.get(site?.id),entrance=entrances.get(site?.id);
     if(venue||entrance){
       walkSelected=true;setMode('foot');state.standingPoint=null;
+      carWalk=true; // 降落點離入口遠：和汽車停路邊一樣，走到入口就算抵達（不必剛好站在鋪面上），走得動就不啟動 12 秒的移位
       if(venue)startEntryWalk(venue);
       else{finalWalk=entrance;finalWalkSince=state.clock;route=[entrance];detour=null;blocker=null;nextReroute=0;}
       emit('curb:hint',{kind:'parked'});
       return;
     }
-    // 沒有建築入口的地點（河濱、公園）：下車走到地點本身
-    if(site&&distance(player,site)>locationRadius*.5){
+    // 沒有建築入口的地點（河濱、公園）：下車走到地點本身。公司配車飛過來的（liftOff）和在地面開到時一樣，一定下車走過去
+    if(site&&(player.mode==='car'||distance(player,site)>locationRadius*.5)){
+      if(player.mode==='car')carWalk=true;
       walkSelected=true;setMode('foot');state.standingPoint=null;
       const spot={x:site.x,y:site.y};
       finalWalk=spot;finalWalkSince=state.clock;route=[spot];detour=null;blocker=null;nextReroute=0;
@@ -1254,10 +1406,44 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
     Object.assign(player,next);
   }
   const ridingSpeed=()=>scooterSpeed*(player.skin==='grandma'?.4:1);
-  const routeTo=(p,q,avoid=[])=>planRide(p,q,avoid,{clock:state.clock,hour:state.time,speed:ridingSpeed(),car:player.mode==='car'}); // A24 // A26
+  const routeTo=(p,q,avoid=[])=>planRide(p,q,avoid,{clock:state.clock,hour:state.time,speed:ridingSpeed(),car:player.mode==='car',walk:carWalks}); // A24 // A26
   let carItinerary=null; // A26 preserve forward progress across traffic detours.
   let carSignal=null; // A26 keep the specific approach while stopped at its line.
-  let waitStarted=0,waitSignal=null,nextPaceCheck=0;
+  let waitStarted=0,waitSignal=null;
+  // 自動前往的配速（navigation.js）：rideDue 是「騎乘段該結束」的時刻＝按下自動前往＋目標秒數－下車後走到門口的時間
+  let rideDue=0,cruiseCap=0,nextGreenBand=0,gateHold=null,nextStopScan=0,stopAhead=null,finalPace=0,finalPaceFor=null,walkBest=Infinity,liftDelay=0,hoverTime=0,landingChecked=false,landingMoves=0;
+  let touchdown=null,flownFrom=null; // 飛行落地前的對正姿勢、剛飛過的上一個路線點（cruiseAlong）
+  let curbDelay=0; // 公司配車被路緣卡住的累計秒數
+  // 機車、代步車自動前往的退路（公司配車的退路是離地飛越）。見 update() 裡 squeezePast 的說明
+  let squeezeUntil=0,squeezeAll=false; // 這個時刻之前可以從擋路的車旁邊擠過去（車身可以和 squeezeSet 裡的車重疊）；squeezeAll：連人與路邊物件也不擋
+  const squeezeSet=new Set();          // 正在擠過去的那幾台車：只有它們不擋機車，其他車照樣要閃
+  let hopUntil=0;                      // 這個時刻之前可以壓過路緣
+  let heldBack=0;                      // 跟在慢車後面、找不到空隙超車的累計秒數
+  let stallAnchor=null;                // 最近一次「離開原地 6 公尺」的位置與時刻：在兩個繞行點之間來回也算沒前進
+  let pinned=0;                        // 被車道上的車頂住的累計秒數（貼著慢車一格一格往前挪也算）
+  let walkOverdue=Infinity,walkPushed=false; // 下車後的步行段：預計走完的時刻＋2 秒；超過之後不再讓車與人
+  const turnsAhead=()=>{let n=0;for(const p of route)if(p.turnSignal)n++;return n;};
+  const lastStretch=left=>left<=45*speedUnits; // 路線剩不到 45 公尺：已經在往門口的最後一小段
+  // 下車後還要走多遠：有門廳的地點走進門口，有路緣入口的走到入口，其餘就在車道旁
+  function arrivalWalk(site,stop){
+    const venue=venues.get(site.id),entrance=entrances.get(site.id);
+    if(venue)return footLength(stop,venuePoint(venue,0,-1.05))+2.5*speedUnits;
+    return entrance&&player.mode==='car'?footLength(stop,entrance):0;
+  }
+  // 綠燈帶：路線上 9 秒內會到的號誌，提前排成到的時候是綠燈（requestGreen）。lead 是還沒上車的秒數
+  function greenBand(from,lead=0){
+    gateHold=null;
+    if(!route?.length||finalWalk)return;
+    const speed=Math.max(cruise,paceNow,ridingSpeed()),seen=new Set();
+    for(const gate of routeGates(from,route,speed*9)){
+      if(seen.has(gate.j))continue; // 兩段式左轉：先讓進路口的方向綠燈，進了待轉格再換
+      seen.add(gate.j);
+      const eta=lead+gate.along/speed;
+      if(eta>9)break;
+      const wait=requestGreen(gate.j,gate.group,eta,state.clock,state.time,true); // 自動前往趕時間：近的號誌對向不走黃燈直接全紅（navigation.js）
+      if(!gateHold&&wait>eta)gateHold={j:gate.j,until:state.clock+wait,along:gate.along,from:{x:from.x,y:from.y}};
+    }
+  }
   function notifySignal(j,seconds){
     if(waitSignal?.id===j?.id)return;
     const previous=waitSignal;
@@ -1312,12 +1498,14 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
       if(player.vehicle==='flyingTesla'){
         // 跳到一半先等落地；之後保持飛天，沿汽車路線飛過去（遇到擋路的車自己飛過去），不再降落改成地面行駛
         if(teslaHop){pendingRide=true;rideFailed('landing');return;}
-        const flight=planRide(player,state.target,[],{clock:state.clock,hour:state.time,speed:ridingSpeed(),car:true});
+        const flight=planRide(player,state.target,[],{clock:state.clock,hour:state.time,speed:ridingSpeed(),car:true,walk:carWalks});
         if(!flight?.length){rideFailed('route');return;}
         // 不管道路：只取汽車路線的降落點（終點旁的車道），從現在位置找繞開建築的最短航線
         // 沿道路的最短路線飛（汽車路線），不直接飛越建築（2026-11-24 依使用者要求改回）
         route=[...flight];
-        state.rideFail=null;rideStarted=state.clock;
+        state.rideFail=null;rideStarted=state.clock;paceNow=0;
+        cruiseCap=0;liftDelay=0;touchdown=null;flownFrom=null;landingChecked=false;landingMoves=0;
+        rideDue=state.clock+autoRideTargetSeconds-1.5-autoWalkSeconds(footLength(flight.at(-1),entrances.get(state.target.id)??state.target));
         emit('autoride:change',{on:true,reason:'started'});
         return;
       }
@@ -1342,7 +1530,8 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
       }
       state.rideFail=null;
       rideRemaining=rideLength(mount,route);
-      cruise=route.cruise??rideCruiseSpeed(rideRemaining,ridingSpeed());
+      cruise=route.cruise??ridingSpeed();
+      rideDue=state.clock+autoRideTargetSeconds-.8-autoWalkSeconds(arrivalWalk(state.target,route.at(-1)));
       followedCar=null;lastLeadContact=-Infinity;
       waiting=0;escapeAfter=0;nextReroute=0;nextNetworkReplan=0;rideWait=0;paceNow=0;congestion.length=0;bypassFrom=null;bounces=0;
       const gap=distance(player,mount);
@@ -1350,19 +1539,28 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
         boarding={...mount,since:state.clock,car:{featuredStyle:player.featuredStyle,color:player.color}};
         walkSelected=true;setMode('foot');state.standingPoint=null;
         emit('curb:hint',{kind:'carBoard'});
-      }else if(player.mode==='foot'&&gap>.5*speedUnits&&gap<40*speedUnits){
+      }else if(player.mode==='foot'&&gap>.5*speedUnits){ // 不管多遠都用走的（原本 40 公尺以上直接換位到車道）
         // Walk to the lane before mounting (standing on a sidewalk, under an arcade or beside parked bikes).
         boarding={x:mount.x,y:mount.y,heading:mount.heading??player.heading,since:state.clock};
       }else{
         Object.assign(player,mount);
         if(player.mode!=='car')setMode('scooter'); // A26
       }
-      rideStarted=state.clock;nextPaceCheck=state.clock+6;
+      rideStarted=state.clock;nextGreenBand=0;cruiseCap=0;nextStopScan=0;stopAhead=null;
+      liftDelay=0;curbDelay=0;squeezeUntil=0;squeezeAll=false;squeezeSet.clear();hopUntil=0;heldBack=0;stallAnchor=null;pinned=0;
+      if(boarding){
+        boarding.path=footPath(player,mount)??[mount]; // 繞開建築走到上車點
+        const length=rideLength(player,boarding.path);
+        boarding.pace=autoWalkPace(length);
+        rideDue=Math.max(rideDue,state.clock+length/boarding.pace+6); // 光走到上車點就很久的地點：騎乘段至少留 6 秒
+        greenBand(mount,length/boarding.pace);
+      }else greenBand(mount);
       rideAnchor={goal:distance(player,state.target),time:state.clock};
     } else {
       pendingRide=false;carSignal=null;carItinerary=null; // A26
       if(!route)return;
       route=null;detour=null;blocker=null;finalWalk=null;carWalk=false;doorstep=null;approachingEntrance=false;boarding=null; // A24 / A25 / A26 / A27
+      touchdown=null;
       if(waitSignal)notifySignal(null,0); // A24
       state.rideBoost=0;
       velocityX=velocityY=0;
@@ -1378,8 +1576,12 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
   function updateBoarding(dt){
     const goal=boarding,gap=distance(player,goal);
     if(goal.car&&gap<.3*speedUnits){ // A26 wait for a legal vehicle-sized pose at the lane.
-      const spot=carParking(goal,(x,y,a)=>clearPose(x,y,'car',a),12);
+      // 先用路線規劃時選的上車點本身（車道中線、車頭朝第一個路線點，carRoute 已確認放得下車身）；被車占住才在 12 公尺內另找。
+      // 原本一律另找：常落在偏一邊或隔壁車道，車頭轉向第一個路線點就擦到路緣，卡 4 秒後被脫困機制往前移 20 公尺
+      const spot=clearPose(goal.x,goal.y,'car',goal.heading)?{x:goal.x,y:goal.y,heading:goal.heading}:carParking(goal,(x,y,a)=>clearPose(x,y,'car',a),12);
       if(!spot){setRide(false);rideFailed('mount');return;}
+      // 另找的位置離這裡超過 1.5 公尺：走過去再上車，不要人一閃就坐進幾公尺外的車裡（mrt→office 單格移了 9.3 公尺）
+      if(distance(player,spot)>1.5*speedUnits){boarding={...goal,...spot,path:footPath(player,spot)??[spot]};return;}
       boarding=null;Object.assign(player,spot,goal.car);setMode('car');
       rideRemaining=rideLength(player,route);rideStarted=state.clock;
       rideAnchor={goal:distance(player,state.target),time:state.clock};
@@ -1400,22 +1602,34 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
       rideAnchor={goal:distance(player,state.target),time:state.clock};
     };
     if(gap<.15*speedUnits){mount();return;}
-    const heading=Math.atan2(goal.y-player.y,goal.x-player.x),step=Math.min(gap,1.39*speedUnits*dt);
+    const walkPace=goal.pace??autoWalkPace(gap); // 自動前往的步行段用小跑步，遠的用衝刺（navigation.js autoWalkPace）
+    // 沿 goal.path 走（繞開建築的路徑，最後一點就是上車點）
+    const path=goal.path??=[goal];
+    while(path.length>1&&distance(player,path[0])<.05*speedUnits)path.shift(); // 路徑點要踩準：偏一點下一段就可能擦到牆角
+    const next=path[0],left=rideLength(player,path),reach=distance(player,next);
+    if(state.clock>=nextGreenBand){nextGreenBand=state.clock+.15;greenBand(goal,left/walkPace);}
+    const heading=Math.atan2(next.y-player.y,next.x-player.x),step=Math.min(reach,walkPace*dt);
     const blockedFoot=(x,y)=>!clearPose(x,y,'foot',heading);
     const pos=sweep(player.x,player.y,player.x+Math.cos(heading)*step,player.y+Math.sin(heading)*step,blockedFoot,2);
     player.speed=dt?distance(player,pos)/dt:0;
     Object.assign(player,pos,{heading});
-    // Blocked on the way, or a long detour: hop on where the lane position is.
+    // 有在接近上車點（沿路徑剩下的距離變短）才算還在走；被人車擋住 0.4 秒就連同人車一起避開、重找一條路
+    if(left<(goal.best??Infinity)-.3*speedUnits){goal.best=left;goal.since=state.clock;}
+    if(state.clock-goal.since>.4&&state.clock>=(goal.retry??0)){
+      goal.retry=state.clock+.6;
+      const around=footDetour(goal);
+      if(around){goal.path=around;goal.best=rideLength(player,around);} // 計時不重設：新路也走不動的話照樣啟動最後手段
+    }
+    // 最後手段：繞了 6 秒還是走不到（上車點被整個圍住）才直接換到車道上，不讓自動前往卡死
     if(goal.car){ // A26
-      if(player.speed>.1*speedUnits)goal.since=state.clock;
-      if(state.clock-goal.since>2){ // A25's foot recovery, used only when this walk is genuinely blocked.
+      if(state.clock-goal.since>6){ // A25's foot recovery, used only when this walk is genuinely blocked.
         const near=legalNear(goal,'foot',goal.heading,false,20);
         if(near){Object.assign(player,near);state.viewRevision++;}
-        goal.since=state.clock;
+        goal.since=state.clock;goal.best=Infinity;goal.path=[goal];
       }
       return;
     }
-    if(state.clock-goal.since>(player.speed<.1*speedUnits?1.5:8))mount();
+    if(state.clock-goal.since>6)mount();
   }
   const emit=(event,payload)=>{for (const handler of [...listeners.get(event)??[]]) handler(payload);};
   const refresh=()=>{if (running && !paused) draw(state);};
@@ -1488,14 +1702,17 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
     doorstep=venuePoint(venue,0,-1.05);
     route=[doorstep,finalWalk];detour=null;blocker=null;nextReroute=0;
   }
-  function parkAtCurb(auto){
+  // reach：離地點或入口幾公尺內可以停車改用走的。平常 15 公尺；自動前往騎到路線最後一小段（lastStretch）時放寬到 40 公尺：
+  // 門口退在人行道、廣場後面的地點（例如便利商店），最後的接線有十幾公尺都在鋪面上，原本離入口超過 15 公尺就不能停車，
+  // 車頂著路緣找路繞，繞不過去就卡住
+  function parkAtCurb(auto,reach=15){
     const sites=state.target?[state.target]:state.markers.map(m=>byId.get(m.locationId));
     let goal=null,nearest=Infinity;
     for(const site of sites){
       const entrance=entrances.get(site?.id)??(venues.has(site?.id)?site:null); // A27 unpaved plazas
       if(!entrance)continue;
       const gap=curbDistance(site,entrance);
-      if(gap<=15*speedUnits&&gap<nearest){nearest=gap;goal=entrance;}
+      if(gap<=reach*speedUnits&&gap<nearest){nearest=gap;goal=entrance;}
     }
     if(!goal)return false;
     carWalk=auto&&player.mode==='car'; // A26
@@ -1916,7 +2133,7 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
     hasTrafficObstacles=obstacles.length>0;
     for(const obstacle of obstacles)obstacleSpace.put(obstacle,obstacle.r,'obstacle');
     const flash=state.time>=23||state.time<6;
-    const flow={time:state.time,queues:new Map(),crossing:new Map(),
+    const flow={time:state.time,queues:new Map(),crossing:new Map(),walker:Boolean(route&&(finalWalk||boarding)&&player.mode==='foot'&&!player.vehicle),
       key:node=>flash?(crossingForNode.get(node)?.node??node):node}; // A24
     const target=!route&&density>=.95?Math.min(trafficTarget,110):trafficTarget;
     let excess=state.cars.length-target;
@@ -2094,20 +2311,25 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
     }
     let passage=null;
     if(route){
-      const spans=[];
-      let previous=player,left=210;
-      for(const next of [detour,...route].filter(Boolean)){
+      // 讓道的範圍：主角接下來的路線。原本固定 22 公尺、最多 5 小段，配速每秒一兩百公尺時 0.15 秒就騎完了，
+      // 橫向的車照樣開進路線，主角一頭頂上它的車門、兩邊互等（breakfast→office 在 (1273,3133) 的巷口）。
+      // 現在涵蓋接下來約 2 秒會騎到的路段（最多 45 小段）：還沒進到路線上的車在外面等主角過去，已經在路線上的車照常開
+      // 飛在空中時底下的車不必讓（只留原本的 22 公尺，降落時用得到）
+      const spans=[],reach=player.vehicle==='flyingTesla'?210:Math.max(210,Math.max(paceNow,cruise)*2);
+      let previous=player,left=reach,x0=player.x,x1=player.x,y0=player.y,y1=player.y;
+      for(const next of detour?[detour,...route]:route){
         const gap=distance(previous,next);
         if(gap<.1)continue;
-        const part=Math.min(gap,left)/gap;
-        spans.push([previous.x,previous.y,previous.x+(next.x-previous.x)*part,previous.y+(next.y-previous.y)*part]);
+        const part=Math.min(gap,left)/gap,ex=previous.x+(next.x-previous.x)*part,ey=previous.y+(next.y-previous.y)*part;
+        spans.push([previous.x,previous.y,ex,ey]);
+        x0=Math.min(x0,ex);x1=Math.max(x1,ex);y0=Math.min(y0,ey);y1=Math.max(y1,ey);
         left-=gap;
-        if(left<=0||spans.length>=5)break;
+        if(left<=0||spans.length>=(reach>210?45:5))break;
         previous=next;
       }
       if(spans.length){
-        const slowLead=rideWait>4&&followingDelay()>2;
-        passage={x:player.x,y:player.y,priority:waiting>=1.2||slowLead,spans,blocker:slowLead?followedCar:blocker};
+        const slowLead=rideWait>4&&followingDelay()>2,pad=70;
+        passage={x:player.x,y:player.y,priority:waiting>=1.2||slowLead,spans,blocker:slowLead?followedCar:blocker,x0:x0-pad,x1:x1+pad,y0:y0-pad,y1:y1+pad};
       }
     }
     for(const [car] of activeCars){
@@ -2228,26 +2450,48 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
     if(boarding&&route&&enabled){updateBoarding(dt);followMap(dt);updateLocation();updateContext();return;} // A25
     if(finalWalk&&route&&enabled){ // A24 foot-only final leg, retaining autoride cancellation and arrival events
       const goal=finalWalk, next=route[0]??goal, gap=distance(player,next);
-      const heading=Math.atan2(next.y-player.y,next.x-player.x),step=Math.min(gap,1.39*speedUnits*dt);
-      const clear=(x,y)=>!clearPose(x,y,'foot',heading);
+      if(finalPaceFor!==finalWalk){
+        finalPaceFor=finalWalk;walkBest=Infinity;walkPushed=false;
+        // 第一段（走到門口前或入口）先規劃一條繞開建築的路，沿路走過去，不再直線走到被擋住才換位
+        const first=route[0],path=first&&distance(player,first)>3*speedUnits?footPath(player,first):null;
+        if(path)route.splice(0,1,...path);
+        finalPace=autoWalkPace(rideLength(player,route)); // 自動前往的步行段用小跑步，遠的用衝刺
+        walkOverdue=state.clock+rideLength(player,route)/finalPace+2; // 這段路照理幾秒走完，再給 2 秒
+      }
+      const heading=Math.atan2(next.y-player.y,next.x-player.x),step=Math.min(gap,finalPace*dt);
+      // 走得比預計久 2 秒以上（被車、人擋著繞不過去）：剩下的路不再讓車與人，只避開建築、路邊物件與門，照固定障礙的路徑直接走過去。
+      // 這是連續的移動；整個人換位（下面的 legalNear）仍留作最後手段
+      const pushing=state.clock>walkOverdue;
+      if(pushing&&!walkPushed){
+        walkPushed=true;
+        const to=route[0]??goal,path=distance(player,to)>speedUnits?footPath(player,to):null;
+        if(path)route.splice(0,1,...path);
+        if(rideDebug){const t=state.rideStats??={};t.walkPush=(t.walkPush??0)+1;}
+      }
+      const clear=pushing?(x,y)=>Boolean(worldContact(x,y,radius.foot)||trafficSpace.hit(x,y,radius.foot,{mode:'foot',heading,ignore:player},item=>item.kind==='vehicle'||item.kind==='person')):
+        (x,y)=>!clearPose(x,y,'foot',heading);
       const pos=sweep(player.x,player.y,player.x+Math.cos(heading)*step,player.y+Math.sin(heading)*step,clear,2);
       player.speed=dt?distance(player,pos)/dt:0;
       Object.assign(player,pos,{heading});
-      if(carWalk&&player.speed>.4*speedUnits)finalWalkSince=state.clock; // A26 finish longer walks from car-accessible curb parking.
-      if(distance(player,next)<.12*speedUnits)route.shift();
+      // A26 finish longer walks from car-accessible curb parking：有在接近終點才算「還在走」。原本只看有沒有在動，
+      // 在門口被擋住、左右來回換路線（每 0.6 秒動一下）時計時器一直被重設，永遠走不到也不會啟動脫困
+      // 「接近」看的是沿路徑剩下的距離：繞過建築時離終點的直線距離會先變遠
+      const walkLeft=rideLength(player,route);
+      if(carWalk&&walkLeft<walkBest-.3*speedUnits){walkBest=walkLeft;finalWalkSince=state.clock;}
+      if(distance(player,next)<(route.length>1&&next!==doorstep?.05:.12)*speedUnits)route.shift(); // 中途的路徑點要踩準：偏一點下一段就可能擦到牆角
       if(doorstep&&distance(player,doorstep)<.15*speedUnits)doorstep=null; // A27 approach the sensor before planning through a closed door
       const venue=venues.get(state.target?.id); // A27 finish inside the doorway and never skip through a wall
       if(venue&&activeVenue(player)===venue||!venue&&distance(player,goal)<.06*speedUnits&&(carWalk||surfaceAt(player.x,player.y)))setRide(false,'arrived');
       // 終點被人或物件占住時不要一直走：步行 8 秒後已在地點範圍內就算抵達
       else if(!venue&&!carWalk&&state.clock-finalWalkSince>8&&state.target&&distance(player,state.target)<=locationRadius)setRide(false,'arrived');
       // A25 never park forever on a blocked final walk: step to the entrance and finish.
-      else if(!venue&&state.clock-finalWalkSince>12){
+      else if(!venue&&state.clock-finalWalkSince>(carWalk?2.5:12)){ // 停車點離得遠（carWalk）時 finalWalkSince 只在走不動時才累計：2.5 秒走不動就是真的被擋住，不用站 12 秒
         const spot=legalNear(goal,'foot',heading,false,60);
         if(spot){Object.assign(player,spot);state.viewRevision++;}
         updateLocation();
         setRide(false,'arrived');
       }
-      else if(venue&&doorstep&&state.clock-finalWalkSince>12){ // A26+A27 a long walk from curb parking can stall on a detour: step to the spot outside the doors, then walk in through the doorway
+      else if(venue&&doorstep&&state.clock-finalWalkSince>(carWalk?2.5:12)){ // A26+A27 a long walk from curb parking can stall on a detour: step to the spot outside the doors, then walk in through the doorway
         const spot=legalNear(doorstep,'foot',heading,false,30);
         if(spot){Object.assign(player,spot);state.viewRevision++;doorstep=null;route=[finalWalk];finalWalkSince=state.clock;}
         else{setRide(false,'cancelled');rideFailed('route');}
@@ -2263,11 +2507,18 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
         };
         // A27 a person can occupy the middle of a wide doorway. Route to an accessible point inside.
         const endpoints=doorstep?[doorstep]:venue?[goal,...[-1,1].map(s=>venuePoint(venue,s*(venue.opening/2-.48),1.42))]:[goal];
+        let rerouted=false;
         for(const endpoint of endpoints){
           if(clear(endpoint.x,endpoint.y))continue;
           const path=aroundObstacle(player,endpoint,clearPath,Boolean(venue));
-          if(path){route=doorstep?[...path,goal]:path;break;}
+          if(path){route=doorstep?[...path,goal]:path;rerouted=true;break;}
         }
+        // 離得還遠（停車點到門口幾十公尺）：小範圍繞不過去，就連同眼前的人車一起避開、重找整條路
+        if(!rerouted){
+          const to=doorstep??goal,path=distance(player,to)>6*speedUnits?footDetour(to):null;
+          if(path){route=doorstep?[...path,goal]:path;rerouted=true;}
+        }
+        if(rerouted)walkBest=rideLength(player,route); // 計時不重設：換了路還是走不動，照樣啟動下面的最後手段
       }
       followMap(dt);updateLocation();updateContext();return;
     }
@@ -2340,9 +2591,72 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
     const blend=scooter?1-Math.exp(-dt*(brakingInput?7.5:input>0?4.9:3.4)):1;
     velocityX+=(Math.cos(player.heading)*targetSpeed-velocityX)*blend;
     velocityY+=(Math.sin(player.heading)*targetSpeed-velocityY)*blend;
-    const contact=(x,y)=>{const item=trafficSpace.hit(x,y,r,player);return dodgeUntil>state.clock&&item?.kind==='vehicle'&&!item.body?.parked&&item.body?.type!=='parked'&&!(item.body?.speed<=0)?null:item;}; // 閃開只穿過行駛中的車流，停著的車不能穿
-    const terrain=(x,y)=>driving?(route&&narrowLane(x,y)?'curb':carTerrain(x,y,player.heading)):scooter&&curbContact(x,y,r,.37*speedUnits,player.heading)?'curb':worldContact(x,y,r,scooter?.37/metersPerUnit:r,scooter?player.heading:0); // A26
+    const squeezing=Boolean(route)&&squeezeUntil>state.clock,hopping=Boolean(route)&&hopUntil>state.clock;
+    if(!squeezing&&squeezeSet.size)squeezeSet.clear();
+    const squeezed=item=>item.kind==='vehicle'&&squeezeSet.has(item.body);
+    const contact=(x,y)=>{
+      if(squeezing)return squeezeAll?null:trafficSpace.hit(x,y,r,player,squeezed); // 擠過去：只有正在擠的那幾台車不擋，其他車、人、路邊物件照擋
+      const item=trafficSpace.hit(x,y,r,player);
+      return dodgeUntil>state.clock&&item?.kind==='vehicle'&&!item.body?.parked&&item.body?.type!=='parked'&&!(item.body?.speed<=0)?null:item; // 閃開只穿過行駛中的車流，停著的車不能穿
+    };
+    const terrain=(x,y)=>driving?(route&&narrowLane(x,y)?'curb':carTerrain(x,y,player.heading)):scooter&&!hopping&&curbContact(x,y,r,.37*speedUnits,player.heading)?'curb':worldContact(x,y,r,scooter?.37/metersPerUnit:r,scooter?player.heading:0); // A26
     const wall=(x,y)=>Boolean(terrain(x,y)||contact(x,y));
+    // 車身朝 a→b 的方向，從 a 走到 b 會不會碰到東西（test 預設是 wall；每 0.2 公尺取樣，和實際移動相同）
+    const segmentFree=(ax,ay,bx,by,test=wall,step=2)=>{
+      const keep=player.heading;
+      player.heading=Math.atan2(by-ay,bx-ax);
+      const end=sweep(ax,ay,bx,by,test,step);
+      player.heading=keep;
+      return end.x===bx&&end.y===by;
+    };
+    // 機車、代步車自動前往的退路——從擋路的車旁邊擠過去（鑽車縫）。
+    // 平常的超車要旁邊有放得下整個車身的空隙；巷子裡前車停著、或一路跟著慢車時沒有這種空隙，原本就一直等：
+    // 等 7 秒後整台車被「脫困移位」往前換位 18–30 公尺（瞬間移動），或者乾脆卡到超時。
+    // 現在被車擋住 0.5 秒、或跟在慢車後面超不過去累計 0.8 秒（另外兩種算法見下面觸發的地方），就改成擠過去：
+    // 接下來 2.5 秒「擋路的那台車」不擋機車（squeezeSet；途中又被別台車擋住 0.5 秒，那一台也加進來），
+    // 並在它旁邊找一條貼著它過去的路——先找完全不重疊的（車身間留 0.15 公尺），放不下就讓車身和它重疊 0.1、0.35、0.6 公尺，
+    // 都不行才直接從它的位置過去。先找連其他車也碰不到的路，沒有才找只避開固定障礙的。
+    // 路緣、建築、行人、停在路邊的車、沒擋到路的其他車照樣要閃，所以是連續的移動，不是換位。
+    const squeezePast=(body,to)=>{
+      if(!(squeezeUntil>state.clock))squeezeSet.clear();
+      if(body)squeezeSet.add(body);
+      squeezeUntil=state.clock+2.5;squeezeAll=false;heldBack=0;pinned=0;detour=null;
+      if(rideDebug){const t=state.rideStats??={};t.squeeze=(t.squeeze??0)+1;}
+      const gap=distance(player,to);
+      if(!body||body.x==null||gap<1.5*speedUnits)return;
+      const ux=(to.x-player.x)/gap,uy=(to.y-player.y)/gap;
+      const along=(body.x-player.x)*ux+(body.y-player.y)*uy,lateral=(body.x-player.x)*uy-(body.y-player.y)*ux;
+      // 擋路那台車沿我們行進方向的半長與橫向的半寬（它可能橫在路口：車頭方向和我們差 90 度時，橫向占的是車長）
+      const turn=(body.heading??0)-Math.atan2(uy,ux),c=Math.abs(Math.cos(turn)),sn=Math.abs(Math.sin(turn));
+      const long=colliderRadius(body),wide=(body.scooter?.37:body.service==='bus'?1.25:body.service?1.02:.95)*speedUnits;
+      // 它同向在走的話，超過它要多留它這 1.2 秒會往前開的距離：不然切回車道時它已經開到那個位置，車身又疊在一起
+      const ahead=Math.max(0,(body.speed??0)*Math.cos(turn))*1.2;
+      const past=Math.max(0,along)+c*long+sn*wide+r+1.2*speedUnits+ahead,half=sn*long+c*wide;
+      if(past+speedUnits>=gap)return; // 前面馬上就是轉彎或路線點：沒有地方側移
+      const apart=(x,y)=>Boolean(terrain(x,y)||trafficSpace.hit(x,y,r,player,squeezed)); // 除了正在擠的車，別的車、人、路邊物件都碰不到
+      const fixed=(x,y)=>Boolean(terrain(x,y)||trafficSpace.hit(x,y,r,player,laneVehicle)); // 只避開固定障礙、人、停在路邊的車（車道上別的車擋到再說）
+      // 先試離它車身中心比較遠的那一邊；它正在橫越時先試它的車尾那一邊（從後面繞，不搶它前面）
+      const drift=(body.speed??0)*(Math.cos(body.heading??0)*uy-Math.sin(body.heading??0)*ux);
+      const away=Math.abs(drift)>speedUnits?(drift>0?-1:1):lateral>=0?-1:1;
+      // 擠過去之後接回路線的那一點：往 to 的路上第一個在 past 之後的路線點
+      let join=0;
+      while(route[join]!==to&&join<route.length-1&&(route[join].x-player.x)*ux+(route[join].y-player.y)*uy<past+speedUnits)join++;
+      const back=route[join];
+      // 側移要在車頭到它車尾之前移好（room 是現在離它車尾的距離）；已經貼著它就只能用 0.8 公尺斜出去
+      const room=along-c*long-sn*wide-r;
+      for(const still of [apart,fixed])for(const clear of [.15,-.1,-.35,-.6])for(const sign of [away,-away]){
+        const side=lateral+sign*(half+(.37+clear)*speedUnits),enter=Math.max(.8*speedUnits,Math.min(Math.abs(side)*1.2+.5*speedUnits,room-.2*speedUnits,past-speedUnits));
+        const x1=player.x+ux*enter+uy*side,y1=player.y+uy*enter-ux*side;
+        const x2=player.x+ux*past+uy*side,y2=player.y+uy*past-ux*side;
+        // 第一段從現在的位置出發：車頭轉向那一段的方向會擦到旁邊的路緣時，實際移動會維持原本的車頭方向斜著出去，兩種有一種過得去就行
+        const out=segmentFree(player.x,player.y,x1,y1,still)||(()=>{const end=sweep(player.x,player.y,x1,y1,still,2);return end.x===x1&&end.y===y1;})();
+        if(!out||!segmentFree(x1,y1,x2,y2,still)||!segmentFree(x2,y2,back.x,back.y,(x,y)=>Boolean(terrain(x,y))))continue;
+        route.splice(0,join,{x:x1,y:y1,pass:true},{x:x2,y:y2,pass:true});
+        if(rideDebug&&clear<0)state.rideStats.overlap=(state.rideStats.overlap??0)+1;
+        return;
+      }
+      if(rideDebug)state.rideStats.through=(state.rideStats.through??0)+1;
+    };
     if(scooter&&!driving&&enabled&&impact.hasWrecks()&&(route||input>.035&&!state.reversing)){
       const next=route?.find(point=>distance(player,point)>2*speedUnits);
       // A25 a manual bypass keeps the lane heading the rider had when it began.
@@ -2384,7 +2698,10 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
         setMode('foot');followMap(dt);updateLocation();updateContext();
         return;
       }
-      if(!rideAnchor||distance(player,state.target)<rideAnchor.goal-145)rideAnchor={goal:distance(player,state.target),time:state.clock};
+      // 有沒有在前進：離目的地的直線距離近了 15 公尺，或沿路線的剩餘距離少了 15 公尺（路線先往反方向繞時直線距離不會變近，
+      // 原本會被當成 7 秒沒進展，一被擋住就觸發脫困移位）
+      if(!rideAnchor||distance(player,state.target)<rideAnchor.goal-145||Math.abs(rideRemaining-(rideAnchor.left??Infinity))>145)
+        rideAnchor={goal:Math.min(distance(player,state.target),rideAnchor?.goal??Infinity),left:rideRemaining,time:state.clock};
       if(!driving&&!approachingEntrance&&state.target&&distance(player,state.target)<310&&route.length>1){
         const goal=state.target,heading=Math.atan2(goal.y-player.y,goal.x-player.x);
         if(clearPose(player.x,player.y,'scooter',heading)&&clearPose(goal.x,goal.y,'scooter',heading)){
@@ -2394,26 +2711,174 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
           }
         }
       }
-      // A24 queues and short detours move the rider into a different green window.
-      if(route.usual&&!waitSignal&&!detour&&state.clock>=nextPaceCheck){
-        const option=timedCruise(player,route,route.usual,maxSpeed,state.clock,state.time,paceNow,(driving?8:12)*speedUnits);
-        if(option.signals)cruise=option.speed;
-        nextPaceCheck=state.clock+6;
+      // 配速：依剩餘距離與剩餘秒數重算巡航速度（被車流、紅燈耽擱之後會自己補回來），接近終點照 arrivalLimit 減速收尾
+      const accelFloor=(driving?8:12)*speedUnits;
+      rideRemaining=rideLength(player,route); // 每格照實際路線量（超車、繞行、略過路線點都會改變剩餘距離），收尾減速才準
+      if(state.clock>=nextGreenBand){nextGreenBand=state.clock+.15;greenBand(player);}
+      const timeLeft=rideDue-state.clock-turnsAhead()*turnBoxSeconds;
+      const want=paceFor(rideRemaining,Math.max(1.5,timeLeft),maxSpeed,paceNow,accelFloor);
+      if(!cruiseCap)cruiseCap=Math.max(want*1.5,maxSpeed); // 耽擱之後最多補到原訂巡航的 1.5 倍，不在終點前暴衝
+      // 硬期限：照 1.5 倍補還是會比目標晚 autoRideGraceSeconds 秒以上，就把上限放寬到剛好趕上「目標＋寬限」需要的速度
+      const must=paceFor(rideRemaining,Math.max(1.5,timeLeft+autoRideGraceSeconds),maxSpeed,paceNow,accelFloor);
+      if(must>cruiseCap)cruiseCap=must;
+      cruise=Math.min(want,cruiseCap);
+      // 收尾減速：整趟用同一條減速曲線（依配速上限），煞車力道才跟得上；真正停車的地方常在路線終點之前
+      //（門口在人行道或廣場上，車騎到路緣就停、下車用走的），所以最後 160 公尺先沿路線找出車身第一個碰到路緣或建築的位置；
+      // 只看離地點或入口 15 公尺內的（parkAtCurb 在這個範圍才會停車），半路上擦到路緣的路線點由繞行處理，不用為它減速
+      let stopIn=rideRemaining;
+      if(rideRemaining<160*speedUnits){
+        if(state.clock>=nextStopScan){
+          nextStopScan=state.clock+.2;
+          const keep=player.heading,site=state.target,door=entrances.get(site?.id);
+          const entrance=!driving&&!approachingEntrance&&!venues.has(site?.id)&&door;
+          const reach=(x,y)=>site?Math.min(Math.hypot(x-site.x,y-site.y),door?Math.hypot(x-door.x,y-door.y):Infinity):Infinity;
+          // 機車騎到路線最後一小段（lastStretch）、離入口 15–40 公尺就上了鋪面，而且從那裡到終點一路都在鋪面上：那裡就是停車的地方（early）。
+          // 只擦到一小段又回到車道的不算（廟口前 33 公尺處擦到 2 公尺路緣：當成停車點會提早慢下來，最後 35 公尺用每秒 6 公尺爬）
+          let from=player,along=0,found=Infinity,early=Infinity;
+          scan:for(let i=0;i<=route.length;i++){
+            const to=route[i]??entrance;
+            if(!to)break;
+            const len=distance(from,to);
+            if(len>.01){
+              player.heading=Math.atan2(to.y-from.y,to.x-from.x);
+              for(let d=Math.max(0,.8*speedUnits-along);d<=len;d+=.5*speedUnits){
+                const x=from.x+(to.x-from.x)*d/len,y=from.y+(to.y-from.y)*d/len;
+                const near=reach(x,y),hit=near<=40*speedUnits&&terrain(x,y);
+                if(hit&&near<=15*speedUnits){found=Math.min(early,along+d);break scan;}
+                if(hit&&!driving&&lastStretch(rideRemaining-along-d))early=Math.min(early,along+d);else early=Infinity;
+              }
+              along+=len;
+            }
+            from=to;
+          }
+          player.heading=keep;
+          stopAhead={x:player.x,y:player.y,d:Math.min(found,early,along)};
+        }
+        if(stopAhead)stopIn=Math.max(0,stopAhead.d-distance(player,stopAhead));
       }
-      let pace=ridePace(rideRemaining,maxSpeed,route.usual?cruise:cruise*(1+Math.min(.40,rideWait/55)));
-      // 轉彎前減速：下一個路線點在 20 公尺內、而且轉角超過約 35 度，越接近、轉越急就越慢（最低約 8 m/s）
+      if(!stallAnchor||distance(player,stallAnchor)>6*speedUnits)stallAnchor={x:player.x,y:player.y,t:state.clock};
+      let pace=Math.min(cruise,arrivalLimit(stopIn,cruiseCap,maxSpeed));
+      // 綠波配速：下一個號誌還要幾秒才綠燈，就放慢到剛好綠燈時到，不衝到停止線前急停
+      if(gateHold){
+        const left=gateHold.along-distance(player,gateHold.from),wait=gateHold.until-state.clock;
+        if(left>0&&wait>.05)pace=Math.min(pace,Math.max(rideCrawl(maxSpeed),left/wait));
+      }
+      // 轉彎前減速：下一個路線點在轉彎視窗內、而且轉角超過約 35 度，越接近、轉越急就越慢（最低約 8 m/s）
       if(!noAccel&&route.length>1){
-        const p0=route[0],p1=route[1],near=distance(player,p0)*metersPerUnit;
-        if(near<20){
+        const p0=route[0],p1=route[1],near=distance(player,p0)*metersPerUnit,window=Math.max(20,paceNow*metersPerUnit*.3);
+        if(near<window){
           const turn=Math.abs(angleDiff(Math.atan2(p1.y-p0.y,p1.x-p0.x),Math.atan2(p0.y-player.y,p0.x-player.x)));
           if(turn>.6){
-            const corner=clamp((1-turn/Math.PI)*pace,8*speedUnits,pace);
-            pace=Math.min(pace,corner+(pace-corner)*near/20);
+            const corner=clamp((1-turn/Math.PI)*pace,Math.min(pace,Math.max(8*speedUnits,pace*.4)),pace);
+            pace=Math.min(pace,corner+(pace-corner)*near/window);
           }
         }
       }
-      // 漸進加減速：機車約 12 m/s²、汽車約 8 m/s² 加速，煞車約 7 m/s²
-      const accel=(driving?8:12)*speedUnits*dt,brake=7*speedUnits*dt; // 台北機車起步快：機車 12、汽車 8 m/s²（原本 5／4 讓自動前往慢了約四成；8／6 時 201/210 準時，12／8 時 208/210）
+      // 超車：前方有車或人擋在路線上，先找旁邊放得下車身的空隙繞過去（機車鑽車縫、汽車借隔壁車道）；
+      // 沒有空隙就照前車的速度放慢跟著，不衝到車尾才急停。原本要撞上、停住 2 秒才找路繞，配速快了之後整趟都在急停。
+      heldBack=Math.max(0,heldBack-dt);pinned=Math.max(0,pinned-dt*.5); // 被壓著的那一格另外加 2dt／1.5dt：持續被壓著才會累計
+      if(!detour&&route.length&&paceNow>8*speedUnits){
+        const probe=2*speedUnits,reach=clamp(paceNow*.7,12*speedUnits,120*speedUnits);
+
+        // 走廊：從車往前拉一條直線到 route[last]，中間的路線點離這條線都不到 1.2 公尺（OSM 把直路切成很多小段，
+        // 繞行也會留下很近的點）；待轉點、路緣轉折點是走廊的終點，不能跨過
+        let last=-1,ux=0,uy=0,span=0;
+        for(let k=0;k<route.length&&k<24;k++){
+          const q=route[k],len=distance(player,q);
+          if(len>=.5*speedUnits){
+            const vx=(q.x-player.x)/len,vy=(q.y-player.y)/len;
+            let straight=true;
+            for(let m=0;m<k&&straight;m++){
+              const a=route[m];
+              straight=Math.abs((a.x-player.x)*vy-(a.y-player.y)*vx)<=1.2*speedUnits&&(a.x-player.x)*vx+(a.y-player.y)*vy>-speedUnits;
+            }
+            if(!straight)break;
+            last=k;ux=vx;uy=vy;span=len;
+          }
+          if(span>=reach||q.turnSignal||q.curbPivot)break;
+        }
+        if(last>=0){
+          let hit=null,at=0;
+          for(let d=probe;d<=Math.min(span,reach);d+=probe){
+            hit=contact(player.x+ux*d,player.y+uy*d);
+            if(hit){at=d;break;}
+          }
+          if(hit){
+            const past=at+2*r+2*(hit.a??r)+1.5*speedUnits;
+            // 每一小段都用那一段的車頭方向檢查車身（路緣、建築、車、人）
+            // 先用每公尺一個取樣點粗篩，選中的那一條再用實際移動的取樣間距（0.2 公尺）確認一次：原本只有粗篩，
+            // 擦過路緣角、分隔島尖端的超車路線會通過檢查，實際騎過去才頂住路緣（home→office 在 (1612,2800) 卡 4 秒）
+            const open=(ax,ay,bx,by,step=9.5)=>{
+              const keep=player.heading;
+              player.heading=Math.atan2(by-ay,bx-ax);
+              const end=sweep(ax,ay,bx,by,wall,step);
+              player.heading=keep;
+              return end.x===bx&&end.y===by;
+            };
+            let passed=false;
+            if(past+2*speedUnits<span)for(const metres of driving?[3.1,-3.1,2.2,-2.2]:[1.2,-1.2,2.2,-2.2,3.3,-3.3]){
+              const side=metres*speedUnits,taper=clamp(Math.abs(side)*2.5,3*speedUnits,8*speedUnits),enter=Math.max(at-taper,at*.35);
+              const x1=player.x+ux*enter+uy*side,y1=player.y+uy*enter-ux*side;
+              const x2=player.x+ux*past+uy*side,y2=player.y+uy*past-ux*side;
+              if(!open(player.x,player.y,x1,y1)||!open(x1,y1,x2,y2)||!open(player.x,player.y,x1,y1,2)||!open(x1,y1,x2,y2,2))continue;
+              // 超過之後回到原本的車道線；回不去（前面還有車）就先留在旁邊，下一格再看
+              const back=past+taper,x3=player.x+ux*back,y3=player.y+uy*back;
+              const rejoin=back+2*speedUnits<span&&open(x2,y2,x3,y3)&&open(x2,y2,x3,y3,2),done=rejoin?back:past;
+              // 超過之後接回路線的那一點：走廊上第一個在 done 之後的路線點（走廊終點一定留著）；上一次超車留下、還沒走到的輔助點（pass）一併拿掉。
+              // 原本新的超車點直接接在舊的後面，「新超車的最後一點→舊超車的切回點」這一段沒檢查過，車尾一甩就頂到路緣
+              //（home→office 在 (1612,2800)：0.2 秒內疊了五次超車，卡 4 秒後被脫困移位）。現在接回去的那一段也要放得下車身
+              //（只看路緣與建築；車流會動，下一格重看）
+              let join=0;
+              while(join<last&&(route[join].x-player.x)*ux+(route[join].y-player.y)*uy<done+speedUnits)join++;
+              while(join<route.length-1&&route[join].pass)join++;
+              {
+                const keep=player.heading,to=route[join],fx=rejoin?x3:x2,fy=rejoin?y3:y2;
+                player.heading=Math.atan2(to.y-fy,to.x-fx);
+                const end=sweep(fx,fy,to.x,to.y,(x,y)=>Boolean(terrain(x,y)),2);
+                player.heading=keep;
+                if(end.x!==to.x||end.y!==to.y)continue;
+              }
+              for(let n=0;n<join;n++){
+                const point=route.shift(),i=driving&&carItinerary?carItinerary.indices.get(point):undefined;
+                if(i!==undefined)carItinerary.next=Math.max(carItinerary.next,i+1);
+              }
+              if(rejoin)route.unshift({x:x3,y:y3,pass:true});
+              route.unshift({x:x1,y:y1,pass:true},{x:x2,y:y2,pass:true});
+              passed=true;break;
+            }
+            if(rideDebug){const t=state.passStats??={hit:0,passed:0,short:0,blocked:0};t.hit++;if(passed)t.passed++;else if(past+2*speedUnits>=span)t.short++;else t.blocked++;}
+            if(!passed&&driving&&hit.kind==='vehicle'&&(liftDelay+=dt)>.35){liftOff();followMap(dt);updateLocation();updateContext();return;}
+            if(!passed&&hit.kind!=='static'){
+              const body=hit.body,along=Math.max(0,(body?.speed??0)*Math.cos((body?.heading??0)-Math.atan2(uy,ux)));
+              // 擋路的是人、停在路邊的車（還有公司配車遇到的任何東西）：停著不動的就用每秒 3 公尺靠上去——真的碰到才會累計「被擋住」的時間、
+              // 啟動繞行；一路減速到零會停在它後面，既沒碰到也不算被擋住，就永遠不動了。
+              // 機車遇到車道上的車（lane）不靠上去：停在它後面 1.5 公尺——貼著車尾就沒有空間把車頭轉出去；
+              // 橫越中的車（crossing：車頭方向和我們差 45 度以上、還在動）停在 2.5 公尺外等它過去，車頭不去頂它的車門。
+              // 被壓到不到原訂速度的一半累計 0.8 秒、還是找不到空隙超車，就擠過去（squeezePast），所以不必真的碰到才算被擋住
+              const crossing=!driving&&laneVehicle(hit)&&(body.speed??0)>speedUnits&&Math.abs(Math.cos(body.heading-Math.atan2(uy,ux)))<.7;
+              const lane=!driving&&laneVehicle(hit);
+              const cap=Math.sqrt(along*along+2*rideBrake(cruiseCap)*Math.max(0,at-probe-(crossing?2.5:lane?1.5:0)*speedUnits));
+              if(lane&&cap<pace*.5&&(heldBack+=dt*2)>.8+dt)squeezePast(body,route[last]);
+              else pace=Math.min(pace,along<1.5*speedUnits&&!lane?Math.max(cap,3*speedUnits):cap);
+            }
+          }
+        }
+      }
+      // 擠過車旁時車身還和車重疊就不結束這個狀態（不然會卡在車身裡）；不另外限速——被擠過的車常常同向在走，
+      // 限在每秒 10 公尺的話要並排重疊 0.7 秒才過得去，照配速加速 0.1–0.2 秒就過了。壓過路緣時慢慢過（每秒 6 公尺）
+      if(squeezing){
+        const over=trafficSpace.hit(player.x,player.y,r,player);
+        if(over&&(squeezeAll||squeezed(over))){
+          squeezeUntil=Math.max(squeezeUntil,state.clock+.3);
+          if(rideDebug){const t=state.rideStats??={};t.overlapSeconds=+((t.overlapSeconds??0)+dt).toFixed(3);}
+        }
+      }
+      if(hopping&&curbContact(player.x,player.y,r,.37*speedUnits,player.heading)){
+        pace=Math.min(pace,6*speedUnits);hopUntil=Math.max(hopUntil,state.clock+.3);
+        if(rideDebug){const t=state.rideStats??={};t.curbSeconds=+((t.curbSeconds??0)+dt).toFixed(3);}
+      }
+      // 漸進加減速：機車至少 12 m/s²、汽車至少 8 m/s²；巡航越快加減速越大（約 1.2 秒到巡航），見 navigation.js 的 rideAccel／rideBrake
+      const accel=rideAccel(cruise,accelFloor)*dt,brake=rideBrake(cruiseCap)*1.3*dt;
       paceNow=pace>paceNow?Math.min(pace,paceNow+accel):Math.max(pace,paceNow-brake);
       if(!noAccel)pace=Math.max(paceNow,.8*speedUnits);
       let budget=pace*dt;
@@ -2428,7 +2893,7 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
         }
         // 已經沿路線開過下一個點（點在車後方、離 8 公尺內、橫向 3 公尺內）：算到達，往下一點開，不要倒回去碰它。
         // 加減速後車速較慢，過彎時容易剛好錯過這一點，原本會在點的前後來回不前進。
-        if(!detour&&route.length>1&&!route[0].turnSignal){
+        if(!detour&&route.length>1&&!route[0].turnSignal&&!route[0].via){
           const p0=route[0],p1=route[1],sx=p1.x-p0.x,sy=p1.y-p0.y,sl=Math.hypot(sx,sy);
           if(sl>0){
             const along=((player.x-p0.x)*sx+(player.y-p0.y)*sy)/sl,across=Math.abs((player.y-p0.y)*sx-(player.x-p0.x)*sy)/sl;
@@ -2504,9 +2969,12 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
               }
               if(pivot){route.unshift({...pivot,curbPivot:true});next.curbPivot=true;followMap(dt);updateLocation();updateContext();return;}
             }
-            if((obstruction==='curb'||approachingEntrance&&besideCurb(angle)||venues.has(state.target.id)&&distance(player,state.target)<7*speedUnits)&&parkAtCurb(true)){ // A27 stop beside an occupied plaza
+            if((obstruction==='curb'||approachingEntrance&&besideCurb(angle)||venues.has(state.target.id)&&distance(player,state.target)<7*speedUnits)&&parkAtCurb(true,!driving&&obstruction==='curb'&&lastStretch(rideRemaining)?40:15)){ // A27 stop beside an occupied plaza
               followMap(dt);updateLocation();updateContext();return;
             }
+            // 公司配車在路口轉彎時車身擦到路緣卡住（車走車道中線，轉角一切就壓到路緣）：原本要卡 4 秒，再被脫困機制整台往前移 20 公尺。
+            // 和被車流擋住一樣處理：卡住累計 0.8 秒就離地，沿原路線飛過去（liftOff）。快到終點的路緣由上面的 parkAtCurb 處理，不會走到這裡
+            if(driving&&obstruction==='curb'&&!hitBody&&(curbDelay+=dt)>.8){player.heading=previousHeading;liftOff();followMap(dt);updateLocation();updateContext();return;}
             const obstacle=hitBody??contact(player.x,player.y);
             // 跟在移動中的車後面：前進到接觸前的位置，不要整格停住。原本整格不動、下一格又全速補上，
             // 速度在 0 與全速之間跳（窄巷超不了車時最明顯，看起來像卡頓）。
@@ -2514,6 +2982,31 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
               !contact(player.x,player.y)&&!wall(allowed.x,allowed.y)){
               const moved=distance(player,allowed);
               player.x=allowed.x;player.y=allowed.y;travelled+=moved;
+            }
+            if(driving&&obstacle?.kind==='vehicle'&&(liftDelay+=dt)>.35){player.heading=previousHeading;liftOff();followMap(dt);updateLocation();updateContext();return;}
+            // 公司配車被人、路邊物件擋住 1 秒（繞行還沒繞開）：一樣離地飛過去，不等 5 秒後的往前移位
+            if(driving&&obstacle&&obstacle.kind!=='vehicle'&&waiting>=1){player.heading=previousHeading;liftOff();followMap(dt);updateLocation();updateContext();return;}
+            // 機車、代步車的退路（原本是等 7 秒後整台車往前換位）：
+            //   被車道上的車擋住 0.5 秒 → 從旁邊擠過去（squeezePast）；
+            //   被路緣擋住 1.5 秒（轉折點、繞行、重新規劃都沒繞開）→ 接下來 3 秒可以慢慢壓過路緣；
+            //   被其他東西（人、路邊物件、撞翻的車）擋住 2.5 秒 → 接下來 1.5 秒直接從旁邊擠過去。建築不能穿。
+            // 「擋住幾秒」有三種算法取其一：連續停著的秒數（waiting）；沒離開原地 6 公尺的秒數（stagnant，門檻較長）——
+            // 抓在兩個繞行點之間來回、每次只停 0.3 秒的情況（office→convenience 在 (2004,2000) 被貨車擋住來回 7 秒）；
+            // 被車頂住的累計秒數（pinned）——抓貼著慢車、用每秒兩三公尺一路跟的情況（阿嬤在夜市口跟了 7 秒，整趟 30.0 秒）
+            if(!driving){
+              const stagnant=state.clock-stallAnchor.t;
+              if(obstacle&&laneVehicle(obstacle))pinned+=dt*1.5;
+              if(obstacle&&laneVehicle(obstacle)&&(waiting>=.5||stagnant>=1.2||pinned>=.7)&&!(squeezing&&squeezeSet.has(obstacle.body))){player.heading=previousHeading;squeezePast(obstacle.body,route[0]);break;}
+              if(obstruction==='curb'&&!obstacle&&(waiting>=1.5||stagnant>=2.5)&&!hopping){
+                hopUntil=state.clock+3;player.heading=previousHeading;
+                if(rideDebug){const t=state.rideStats??={};t.hop=(t.hop??0)+1;(t.hopAt??=[]).push([Math.round(player.x*metersPerUnit),Math.round(player.y*metersPerUnit)]);}
+                break;
+              }
+              if((waiting>=2.5||stagnant>=4)&&!(squeezing&&squeezeAll)&&(obstacle||obstruction==='curb')){
+                squeezeUntil=state.clock+1.5;squeezeAll=true;player.heading=previousHeading;
+                if(rideDebug){const t=state.rideStats??={};t.pushAll=(t.pushAll??0)+1;(t.pushAt??=[]).push([Math.round(player.x*metersPerUnit),Math.round(player.y*metersPerUnit),obstacle?.kind??obstruction]);}
+                break;
+              }
             }
             if(obstacle?.kind==='vehicle'&&!obstacle.body.impact){
               blocker=obstacle.body;
@@ -2584,7 +3077,7 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
                 break;
               }
               if(recovery){
-                if(rideDebug)state.recoveryMoves=(state.recoveryMoves??0)+1;
+                if(rideDebug){state.recoveryMoves=(state.recoveryMoves??0)+1;const t=state.rideStats??={};t.recovery=(t.recovery??0)+1;}
                 Object.assign(player,recovery.landing,{heading:recovery.heading,speed:0});
                 route=recovery.remaining;
                 detour=null;blocker=null;waiting=0;state.viewRevision++;
@@ -2593,15 +3086,17 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
                 break;
               }
             }
-            if((waiting>=2||rideWait>6&&followingDelay()>3)&&state.clock>=nextReroute&&!detour){
+            if((waiting>=(driving?2:.4)||rideWait>6&&followingDelay()>3)&&state.clock>=nextReroute&&!detour){ // 機車被擋住 0.4 秒就找路繞（原本 2 秒）；汽車車身寬，維持 2 秒
               nextReroute=state.clock+.65;
               const original=route[0],len=distance(player,original);
               const candidate=len>105?{x:player.x+(original.x-player.x)*105/len,
                 y:player.y+(original.y-player.y)*105/len}:original;
-              const safe=(a,b)=>{
+              // 繞行路線的每一小段都用那一段的車頭方向檢查車身（原本整條都用現在的車頭方向，照著騎過去一轉向就又頂住）；
+              // 從現在的位置出發的那一段，車頭還沒轉過去也能走（移動時轉不過去會維持原方向），兩種方向有一種過得去就行
+              const safe=(a,b)=>segmentFree(a.x,a.y,b.x,b.y,wall,3.8)||a.x===player.x&&a.y===player.y&&(()=>{
                 const result=sweep(a.x,a.y,b.x,b.y,wall);
                 return result.x===b.x&&result.y===b.y;
-              };
+              })();
               let chosen=null;
               for(const offset of [0,-22,22,-42,42]){
                 const lane=offset?{x:candidate.x-Math.sin(angle)*offset,y:candidate.y+Math.cos(angle)*offset}:candidate;
@@ -2623,11 +3118,12 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
                   break;
                 }
                 if(chosen.skip)route.shift();
-                route.unshift(...chosen.bypass);
+                // 繞行點要真的騎到（via）：它常在車的側後方，會被「已經開過這一點」的判斷當成開過了而丟掉，結果永遠繞不出去
+                route.unshift(...chosen.bypass.map((q,i,a)=>i<a.length-1||!chosen.skip?{x:q.x,y:q.y,via:true}:q));
                 break;
               }
             }
-            if(waiting>=4&&state.clock>=nextNetworkReplan&&state.target){
+            if(waiting>=(driving?4:1.2)&&state.clock>=nextNetworkReplan&&state.target){ // 機車卡 1.2 秒繞不開就整條重新規劃（原本 4 秒）
               nextNetworkReplan=state.clock+6;
               congestion.push({x:next.x,y:next.y});
               if(congestion.length>4)congestion.shift();
@@ -2635,7 +3131,6 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
               if(alternate?.length&&!alternate.mount&&distance(alternate[0],next)>13){ // A26
                 route=alternate;detour=null;
                 rideRemaining=rideLength(player,route);
-                cruise=Math.max(cruise,rideCruiseSpeed(rideRemaining,maxSpeed));
                 break;
               }
             }
@@ -2674,7 +3169,9 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
         budget-=step;
         if(step>=gap){
           if(next.turnSignal){
-            const j=junctionById.get(next.turnSignal),delay=waitSeconds(j,next.turnGroup,state.clock,state.time);
+            const j=junctionById.get(next.turnSignal);
+            requestGreen(j,next.turnGroup,0,state.clock,state.time,true); // 停進待轉格：對向（原本的行進方向）直接進全紅，最多等 2 秒
+            const delay=waitSeconds(j,next.turnGroup,state.clock,state.time);
             if(delay>0){
               heldAtSignal=true;notifySignal(j,delay);break;
             }
@@ -2689,12 +3186,9 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
       }
       if(!heldAtSignal&&waitSignal){
         notifySignal(null,0);
-        if(route?.usual){
-          const option=timedCruise(player,route,route.usual,maxSpeed,state.clock,state.time,paceNow,(driving?8:12)*speedUnits);
-          if(option.signals)cruise=option.speed;
-        }
-      } // A24 resume against the actual downstream green windows.
+      }
       if(heldAtSignal&&rideAnchor)rideAnchor.time=state.clock;
+      if(heldAtSignal&&stallAnchor)stallAnchor.t=state.clock;
       const congested=!heldAtSignal&&travelled<pace*dt*.42;
       if(!congested)blocker=null;
       if(congested)rideWait+=dt;
@@ -2728,6 +3222,13 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
       updateLocation();
       updateContext();
       return;
+    }
+    // 自己騎也有綠燈帶：有導航點時，車頭正前方幾秒內會到的號誌提前排成綠燈（requestGreen，和自動前往同一套）。
+    // 自己騎本來就不攔紅燈；這樣守規矩的玩家也不用每個路口等 20 秒，橫向的車也會先停下來。
+    if(scooter&&state.target&&player.speed>3*speedUnits&&state.clock>=nextGreenBand){
+      nextGreenBand=state.clock+.2;
+      const gate=gateAhead(player,Math.cos(player.heading),Math.sin(player.heading),Math.max(40,player.speed*metersPerUnit*7),driving?2.35:1.03);
+      if(gate)requestGreen(gate.j,gate.a.group,gate.distance*speedUnits/Math.max(player.speed,5*speedUnits),state.clock,state.time);
     }
     const lastSpeed=player.speed;
     const fromX=player.x,fromY=player.y;
@@ -2972,6 +3473,7 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
     get autoRide() {return Boolean(route);},
     get rideDebugState(){return rideDebug?state:null;}, // ?rideDebug probes read blockedRide/rideFail/frameCost
     get rideDebugRoute(){return rideDebug&&route?{points:route.map(p=>({x:p.x,y:p.y,t:p.turnSignal?1:0,c:p.curbPivot?1:0})),detour:detour&&{x:detour.x,y:detour.y}}:null;}, // probe-turn 讀路線點
+    get rideDebugPace(){return rideDebug&&route?{waiting,rideWait,paceNow,cruise,cruiseCap,due:rideDue-state.clock,remaining:rideRemaining,detour:Boolean(detour),gateHold:gateHold&&{until:gateHold.until-state.clock,along:gateHold.along}}:null;}, // leg-times --trace 讀配速狀態
     get inputMode() {return inputMode;},
     get player() {return Object.freeze({...player});},
     setPlayerSkin(skin) {
@@ -2984,12 +3486,25 @@ export function createSimulation(canvas,draw,minimapCanvas,options={}) {
       if(distance(player,target)<2)return 0;
       const {plan,mount}=planDeparture(target);
       if(!plan)return null;
-      const venue=venues.get(id); // A27 quote both walked segments at the actual pedestrian pace
-      const walkSeconds=venue?(distance(player,mount)*metersPerUnit+
-        distance(target,venuePoint(venue,0,1.45))*metersPerUnit)/1.39:0;
-      const flash=state.time>=23||state.time<6;
-      // A24 peak queues can also delay release after the green (one headway per signal).
-      return plan.seconds+walkSeconds+density*(2+(flash?0:plan.reserve+Math.min(plan.signalCount,12)*1.2));
+      // 整趟＝走到上車點＋騎乘（配速到目標秒數，見 navigation.js）＋下車後走到門口；車流再留一點餘裕
+      const start=plan.mount??mount;
+      const walkSeconds=autoWalkSeconds(distance(player,start))+autoWalkSeconds(arrivalWalk(target,plan.at(-1)));
+      const quote=quoteRide(rideLength(start,plan),ridingSpeed(),{walkSeconds:walkSeconds+.8,turns:plan.turns??0,accelFloor:(player.mode==='car'?8:12)*speedUnits});
+      return quote.seconds+walkSeconds+.8+density*2;
+    },
+    // 自己騎（不用自動前往）大約要幾秒：最短路線照平常的極速騎，轉彎、起步抓一成半，每個號誌 2 秒
+    //（自己騎時前方的號誌也會提前變綠，見 greenAhead），再加上車、下車各幾秒。遊戲層用它訂限時前往的倒數。
+    estimateManualSeconds(id) {
+      const target=byId.get(id);
+      if(!target)return null;
+      if(distance(player,target)<2)return 0;
+      const {plan,mount}=planDeparture(target);
+      if(!plan)return null;
+      const start=plan.mount??mount;
+      // 自己騎沒有人攔兩段式左轉，走的是最短路線（自動前往的路線會為了不待轉多繞一點）
+      const path=player.mode==='car'?plan:planRide(start,target)??plan;
+      const walk=(distance(player,start)+arrivalWalk(target,path.at(-1)))*metersPerUnit/1.39;
+      return rideLength(start,path)/(ridingSpeed()*.85)+routeGates(start,path).length*2+walk+4;
     },
     nearestRoadTeleport() {
       let best=null;

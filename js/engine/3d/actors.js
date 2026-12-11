@@ -1,16 +1,17 @@
-import {carriagewayAt,footwayAt,surfaceAt} from '../sidewalks.mjs?v=3501bbea'; // A24
-import {createFeaturedCars,skyTraffic} from './featured-cars.js?v=3501bbea'; // A22
-import {marketTruck} from '../night-market.mjs?v=3501bbea'; // A23 night
-import {parkedKey} from '../impact.mjs?v=3501bbea';
-import {streetCrowds} from '../crowds.mjs?v=3501bbea';
-import {femaleNpcs,maleNpcs} from '../npc-gender.mjs?v=3501bbea';
-import {createNamedNpcModels,namedNpcFigures,namedNpcWalkers} from './named-npcs.js?v=3501bbea';
-import {buildOfficePeople,officeWalkers} from './office-people.js?v=3501bbea';
-import {createModelAssets,modelHeight} from './model-assets.js?v=3501bbea';
-import {fixtureColliders,homeTruck} from '../fixtures.mjs?v=3501bbea';
-import {byId,metersPerUnit,roadAt,worldContact} from '../world.mjs?v=3501bbea';
-import * as T from '../vendor/three.module.min.js?v=3501bbea';
-import {mergeGeometries} from '../vendor/three-examples/utils/BufferGeometryUtils.js?v=3501bbea';
+import {carriagewayAt,footwayAt,surfaceAt} from '../sidewalks.mjs?v=13a65466'; // A24
+import {createFeaturedCars,skyTraffic} from './featured-cars.js?v=13a65466'; // A22
+import {marketTruck} from '../night-market.mjs?v=13a65466'; // A23 night
+import {parkedKey} from '../impact.mjs?v=13a65466';
+import {streetCrowds} from '../crowds.mjs?v=13a65466';
+import {femaleNpcs,maleNpcs} from '../npc-gender.mjs?v=13a65466';
+import {createNamedNpcModels,namedNpcFigures,namedNpcWalkers} from './named-npcs.js?v=13a65466';
+import {buildOfficePeople,officeWalkers} from './office-people.js?v=13a65466';
+import {createModelAssets,modelHeight} from './model-assets.js?v=13a65466';
+import {uploadInstances as uploadUsedInstances} from './gpu-only.js?v=13a65466';
+import {fixtureColliders,homeTruck} from '../fixtures.mjs?v=13a65466';
+import {byId,metersPerUnit,roadAt,worldContact} from '../world.mjs?v=13a65466';
+import * as T from '../vendor/three.module.min.js?v=13a65466';
+import {mergeGeometries} from '../vendor/three-examples/utils/BufferGeometryUtils.js?v=13a65466';
 
 const cube=new T.BoxGeometry(1,1,1);
 const round=new T.SphereGeometry(.5,10,7);
@@ -650,7 +651,21 @@ function nearSite(sites,px,pz,scale,limit){
   for(let i=0;i<sites.length;i++)if(Math.hypot(px-sites[i].x*scale,pz-sites[i].y*scale)<limit)return true;
   return false;
 }
-const dummy=new T.Object3D();
+const dummy=new T.Object3D(),blank=new T.Color('#fff');
+// P3 memory：每幀每台車、每個路人原本各配置幾個小物件（選項物件、款式清單、查表用的字串鍵），改成重用。
+// models.draw 只讀這些欄位、不留住物件，所以共用同一個不影響結果。
+const tintOption={tint:undefined,ground:0,impact:null};
+const tinted=(tint,ground=0,impact=null)=>{tintOption.tint=tint;tintOption.ground=ground;tintOption.impact=impact;return tintOption;};
+const looksFemaleStudent=['walker_f3'],looksFemaleElder=['walker_f','walker_f2'],looksFemale=['walker_f','walker_f2','walker_f3'];
+const looksMaleElder=['walker_m3'],looksMaleStudent=['walker_m','walker_m2'],looksMale=['walker_m','walker_m2','walker_m3'];
+const looksMaleElderFar=['walker_m3','walker_m3','walker_m2'];
+const runnerLooks=['walker_m','walker_f2','walker_m2','walker_f'],photoLooks=['walker_f2','walker_m2','walker_f3'];
+const idKeys=new Map();
+function idKey(id){
+  let key=idKeys.get(id);
+  if(key===undefined){key=[...String(id)].reduce((sum,c)=>sum*31+c.charCodeAt(0)>>>0,7);idKeys.set(id,key);}
+  return key;
+}
 const tintCache=new Map();
 const local=new T.Vector3();
 
@@ -684,6 +699,9 @@ export function createActors(scene,glow,parkedScooters=[]) {
       ['cab','busShell','compactor'].includes(name)?new T.MeshStandardMaterial({roughness:.31,metalness:.51}):material;
     const mesh=new T.InstancedMesh(geo,coat,1200);
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    // P3 memory：先配置好 instanceColor。共用同一個材質的 mesh 若有的有顏色、有的還沒有，
+    // Three.js 每畫到另一種就重新比對一次著色器程式（getParameters），是騎乘中每幀垃圾最大的單一來源
+    mesh.setColorAt(0,blank);
     mesh.count=0;
     mesh.frustumCulled=false;
     mesh.castShadow=name!=='faceMark';
@@ -699,7 +717,7 @@ export function createActors(scene,glow,parkedScooters=[]) {
     near:twoWheeler(false,tone,0),
     far:[...scooterBody(tone,0),p('#303439',.46,1.015,0,.12,.075,.68)],
   }));
-  const carModels=new Map();
+  const carModels=new Map(),vehicles=[];
   const walkerOptions={dt:0,moving:false,speed:1.28,ground:0,tint:undefined,trousers:undefined,stature:1,idlePose:0,build:1,complexion:0,lod:1};
   const figureOptions={dt:0,ground:0}; // 具名角色的寫實模型只用到這兩項，每幀重用不配置
   // 借用路人模型的具名角色：站著不走（idlePose 5 是正面站姿）、和林總一樣呼吸輕晃、衣服顏色染得比路人濃
@@ -807,7 +825,7 @@ export function createActors(scene,glow,parkedScooters=[]) {
       if(Math.abs(x-prop.x)>53||Math.abs(z-prop.z)>53||missing?.has(parkedKey(prop.x,prop.z)))continue;
       const style=prop.look%paint.length;
       // 機車停車格：用寫實停放機車模型，依原本的車色上色；畫不出來才用方塊外形
-      if(!models.draw('scooter_parked',prop.x,prop.z,prop.heading,{tint:parkedTints[style%parkedTints.length]}))
+      if(!models.draw('scooter_parked',prop.x,prop.z,prop.heading,tinted(parkedTints[style%parkedTints.length])))
         stamp(Math.hypot(x-prop.x,z-prop.z)<20?parkedStyles[style].near:parkedStyles[style].far,prop.x,prop.z,prop.heading,0);
     }
   }
@@ -820,15 +838,8 @@ export function createActors(scene,glow,parkedScooters=[]) {
   }
   function uploadInstances(){
     for (const mesh of meshes) {
-      if(!mesh.count)continue;
-      mesh.instanceMatrix.clearUpdateRanges();
-      mesh.instanceMatrix.addUpdateRange(0,mesh.count*16);
-      mesh.instanceMatrix.needsUpdate=true;
-      if(mesh.instanceColor){
-        mesh.instanceColor.clearUpdateRanges();
-        mesh.instanceColor.addUpdateRange(0,mesh.count*3);
-        mesh.instanceColor.needsUpdate=true;
-      }
+      mesh.visible=mesh.count>0; // 這一幀沒有用到的形狀不送進繪製（原本仍各佔一次空的 draw call，陰影那一輪也是）
+      uploadUsedInstances(mesh); // 只傳用到的那一段；顏色緩衝也標成動態（見 gpu-only.js）
     }
   }
   function updateActors(state,scale,night,rain,turn,photorealistic,walkerPortrait=null,eye=null,previewBus=null,previewDelivery=null,scalePortrait=null,parkedOnly=false) {
@@ -841,6 +852,7 @@ export function createActors(scene,glow,parkedScooters=[]) {
     const x=player.x*scale,z=player.y*scale;
     if(parkedOnly){
       drawParked(x,z,state.impact?.missingParked);
+      models.finish();
       uploadInstances();
       return;
     }
@@ -886,7 +898,10 @@ export function createActors(scene,glow,parkedScooters=[]) {
     // A22 sky traffic follows surveyed lanes above the roofs.
     for(const npc of skyTraffic(clock))featured.electric(npc.x,npc.z,npc.heading,npc.altitude,0,clock,night,24);
     const cars=missingParked?.size?[...state.cars,...state.impact.parkedVehicles()]:state.cars;
-    for (const item of [...cars,...(state.featuredParked??[])]) { // A22
+    vehicles.length=0;
+    for(let i=0;i<cars.length;i++)vehicles.push(cars[i]);
+    if(state.featuredParked)for(const item of state.featuredParked)vehicles.push(item);
+    for (const item of vehicles) { // A22
       if(item.hidden)continue;
       const px=item.x*scale,pz=item.y*scale;
       const distance=Math.hypot(px-x,pz-z);
@@ -895,25 +910,28 @@ export function createActors(scene,glow,parkedScooters=[]) {
       if(item.featuredStyle!=null){ // A22 use the same rigid body as A14.
         featured.street(item,px,pz);
       }else if(impact&&item.scooter){
-        const loaded=models.draw('scooter_parked',px,pz,item.heading,{impact});
+        const loaded=models.draw('scooter_parked',px,pz,item.heading,tinted(undefined,0,impact));
         if(!loaded)stamp(parkedModel,px,pz,item.heading,0,impact);
       }else if(item.scooter) {
         // 40 公尺內用寫實騎士模型（一次批次繪製），更遠才用程式畫的簡化外形
-        if(!(models.draw('rider_scooter',px,pz,item.heading,{tint:riderTints[lookOf(item)%riderTints.length]}))){
+        if(!(models.draw('rider_scooter',px,pz,item.heading,tinted(riderTints[lookOf(item)%riderTints.length])))){
           const look=lookOf(item)%120,near=distance<18;
-          const key=[item.color,look,Boolean(rain),near].join('/');
-          if(!farScooters.has(key))farScooters.set(key,riderModel(item.color,look,rain,near));
-          stamp(farScooters.get(key),px,pz,item.heading,0);
+          let byColor=farScooters.get(item.color);
+          if(!byColor)farScooters.set(item.color,byColor=new Map());
+          const key=look*4+(rain?2:0)+(near?1:0);
+          let model=byColor.get(key);
+          if(!model)byColor.set(key,model=riderModel(item.color,look,rain,near));
+          stamp(model,px,pz,item.heading,0);
         }
       } else {
         const variant=lookOf(item)%3,taxi=item.service==='taxi',tone=taxi?'#eeb82e':item.color;
-        const key=tone+variant;
-        if(!carModels.has(key))carModels.set(key,car(tone,variant));
+        let variants=carModels.get(tone);
+        if(!variants)carModels.set(tone,variants=[null,null,null]);
         const asset=item.service==='waste'?'garbage_truck':item.service==='bus'?'bus':
           !item.service&&variant===0?'car_ev':null;
         const loaded=asset&&distance<(asset==='car_ev'?20:42)&&
-          models.draw(asset,px,pz,item.heading,{tint:asset==='car_ev'?tone:undefined,impact});
-        if(!loaded)stamp(truckModels[item.service]??carModels.get(key),px,pz,item.heading,0,impact);
+          models.draw(asset,px,pz,item.heading,tinted(asset==='car_ev'?tone:undefined,0,impact));
+        if(!loaded)stamp(truckModels[item.service]??(variants[variant]??=car(tone,variant)),px,pz,item.heading,0,impact);
         scratch=true;
         if(taxi)stamp([p('#ecd66b',-.08,1.57,0,.34,.12,.34),p('#fff2b2',.01,1.59,0,.041,.075,.26)],px,pz,item.heading,0,impact);
         if(!impact&&item.signal&&item.signalUntil>clock&&Math.floor(clock*5)%2===0){
@@ -960,9 +978,9 @@ export function createActors(scene,glow,parkedScooters=[]) {
         const gskin=item.skin??'npc_vendor';
         const gfemale=femaleNpcs.has(item.id)?true:maleNpcs.has(item.id)?false:item.standing?index%2===0:femaleSkins.includes(gskin);
         const gelder=elderSkin(gskin);
-        const glooks=gfemale?(gskin==='npc_student'?['walker_f3']:gelder?['walker_f','walker_f2']:['walker_f','walker_f2','walker_f3']):
-          gelder?['walker_m3']:gskin==='npc_student'?['walker_m','walker_m2']:['walker_m','walker_m2','walker_m3'];
-        const key=item.id!=null?[...String(item.id)].reduce((sum,c)=>sum*31+c.charCodeAt(0)>>>0,7):index;
+        const glooks=gfemale?(gskin==='npc_student'?looksFemaleStudent:gelder?looksFemaleElder:looksFemale):
+          gelder?looksMaleElder:gskin==='npc_student'?looksMaleStudent:looksMale;
+        const key=item.id!=null?idKey(item.id):index;
         walkerOptions.dt=dt;walkerOptions.moving=moving;walkerOptions.speed=item.movingSpeed;walkerOptions.ground=ground;
         walkerOptions.tint=undefined;walkerOptions.trousers=undefined;walkerOptions.stature=gelder?.96:1;
         walkerOptions.idlePose=index%5;walkerOptions.build=1;walkerOptions.complexion=0;walkerOptions.lod=distance>30?3:1;
@@ -998,7 +1016,7 @@ export function createActors(scene,glow,parkedScooters=[]) {
       const hairColor=hairTone(elder,index);
       const stature=(elder?.94:1)*style[2],base=female?'walker_f':'walker_m';
       // 路人輪流用不同長相的寫實模型；換色只套在原本兩個模型上，其他保留原本的衣服
-      const looks=female?(skin==='npc_student'?['walker_f3']:['walker_f','walker_f2','walker_f3']):elder?['walker_m3','walker_m3','walker_m2']:['walker_m','walker_m2','walker_m3'];
+      const looks=female?(skin==='npc_student'?looksFemaleStudent:looksFemale):elder?looksMaleElderFar:looksMale;
       const type=item.id!=null?base:looks[index%looks.length];
       const hatAllowed=elder&&(item.zone==='market'||nearSite(elderHats,px,pz,scale,45));
       let drawn=false;
@@ -1136,13 +1154,13 @@ export function createActors(scene,glow,parkedScooters=[]) {
         if(!held)stamp(namedModel,px,pz,facing,0,null,ground-.07);
       }else if(item.role==='cyclist'){
         // 40 公尺內用寫實騎士模型（目前沒有腳踏車騎士的寫實模型，先用電動車騎士代替）；更遠才用程式畫的外形
-        if(!(models.draw('rider_scooter',px,pz,facing,{tint:riderTints[look%riderTints.length],ground})))
+        if(!(models.draw('rider_scooter',px,pz,facing,tinted(riderTints[look%riderTints.length],ground))))
           stamp(activeCycle(look,clock*6,complexion.color),px,pz,facing,0,null,ground);
       }else if(item.role==='runner'&&distance<150&&(()=>{
         // 慢跑的人 40 公尺內用寫實路人模型（走路動畫加快）
         walkerOptions.dt=dt;walkerOptions.lod=1;walkerOptions.moving=true;walkerOptions.speed=Math.max(2.3,item.movingSpeed??2.6);walkerOptions.ground=ground;
         walkerOptions.tint=undefined;walkerOptions.trousers=undefined;walkerOptions.stature=1;walkerOptions.idlePose=0;walkerOptions.build=1;walkerOptions.complexion=0;
-        return models.draw(['walker_m','walker_f2','walker_m2','walker_f'][look%4],px,pz,facing,walkerOptions);
+        return models.draw(runnerLooks[look%4],px,pz,facing,walkerOptions);
       })()){
         // drawn as a realistic runner
       }else if(item.role==='runner'){
@@ -1151,7 +1169,7 @@ export function createActors(scene,glow,parkedScooters=[]) {
         // 拍照的人也用寫實路人模型（站著）
         walkerOptions.dt=dt;walkerOptions.lod=1;walkerOptions.moving=false;walkerOptions.speed=0;walkerOptions.ground=ground;
         walkerOptions.tint=undefined;walkerOptions.trousers=undefined;walkerOptions.stature=1;walkerOptions.idlePose=2;walkerOptions.build=1;walkerOptions.complexion=0;
-        return models.draw(['walker_f2','walker_m2','walker_f3'][look%3],px,pz,facing,walkerOptions);
+        return models.draw(photoLooks[look%3],px,pz,facing,walkerOptions);
       })()){
         held=true;
       }else if(item.takingPhoto){ // A22 raised arms and phone face the parked car.
@@ -1171,14 +1189,16 @@ export function createActors(scene,glow,parkedScooters=[]) {
     }
     scratch=false;
     featured.finish(); // A22
+    models.finish();
     uploadInstances();
-    shadows.instanceMatrix.needsUpdate=headlights.instanceMatrix.needsUpdate=true;
+    uploadUsedInstances(shadows);uploadUsedInstances(headlights);
+    shadows.visible=shadows.count>0;headlights.visible=headlights.count>0;tails.visible=tails.count>0;
     // A23 night: the two lamp beams share the vehicle's existing moving decal.
     const wet=rain&&night>.2&&glow.userData.wetVehicle;
     headlightMat.map=tailMaterial.map=wet||glow;
     headlightMat.color.set(wet?'#fff0db':'#f8cc88');
     headlightMat.opacity=night*(rain?.64:.4);
-    tails.instanceMatrix.needsUpdate=true;tailMaterial.opacity=rain?night*.44:0;
+    uploadUsedInstances(tails);tailMaterial.opacity=rain?night*.44:0;
   }
   updateActors.ready=Promise.all([models.ready,featured.ready]); // A22
   updateActors.loaded=models.loaded;

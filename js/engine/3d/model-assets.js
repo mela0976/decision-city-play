@@ -1,6 +1,47 @@
-import * as T from '../vendor/three.module.min.js?v=3501bbea';
-import {GLTFLoader} from '../vendor/three-examples/loaders/GLTFLoader.js?v=3501bbea';
-import {DRACOLoader} from '../vendor/three-examples/loaders/DRACOLoader.js?v=3501bbea';
+import * as T from '../vendor/three.module.min.js?v=13a65466';
+import {GLTFLoader} from '../vendor/three-examples/loaders/GLTFLoader.js?v=13a65466';
+import {DRACOLoader} from '../vendor/three-examples/loaders/DRACOLoader.js?v=13a65466';
+import {mobileTextures,phoneMemory} from './city-primitives.js?v=13a65466';
+import {dropArraysAfterUpload,freeBuffer,releaseSource,uploadInstances} from './gpu-only.js?v=13a65466';
+
+// P3 memory：模型內嵌的貼圖原本一律原尺寸上傳（27 張、GPU 約 117 MB，是手機上最大宗的貼圖），解碼後的點陣圖也一直留著。
+//   · 手機（觸控為主）：底色圖 1024 的縮成 512（512 的不動，路人近看仍清楚）；法線、金屬粗糙度等細節圖 512 的縮成 256。
+//   · 所有裝置：上傳到 GPU 後把解碼後的點陣圖（或縮圖用的畫布）放掉。
+//   · 第三輪記憶體，手機級：路人、路上的車、停放的機車、公車、垃圾車的底色圖再縮一級（512 → 256）。
+//     玩家自己的車（一直在畫面正中間）與具名角色（劇照會拍近景）不縮。
+const textureSlots=['map','normalMap','roughnessMap','metalnessMap','emissiveMap','aoMap'];
+const closeUpModel=/^(rider_scooter|grandma_scooter|npc_)/;
+function slimTextures(root,key){
+  const small=phoneMemory&&!closeUpModel.test(key);
+  const uses=new Map();
+  root.traverse(o=>{
+    for(const material of [].concat(o.material??[]))for(const slot of textureSlots){
+      const texture=material[slot];
+      if(!texture?.source)continue;
+      if(!uses.has(texture.source))uses.set(texture.source,{textures:new Set(),color:false});
+      const use=uses.get(texture.source);
+      use.textures.add(texture);
+      if(slot==='map'||slot==='emissiveMap')use.color=true;
+    }
+  });
+  for(const [source,{textures,color}] of uses){
+    const image=source.data,w=image?.width,h=image?.height;
+    const [texture]=textures;
+    const size=Math.max(w,h),shrink=!mobileTextures||!w||!h?0:small&&color&&size>=1024?2:size>=(color&&!small?1024:512)?1:0;
+    if(shrink){
+      const canvas=document.createElement('canvas');
+      canvas.width=w>>shrink;canvas.height=h>>shrink;
+      const ctx=canvas.getContext('2d',{willReadFrequently:true}); // 軟體畫布：不在繪圖行程多留一份（見 gpu-only.js）
+      ctx.imageSmoothingQuality='high';
+      ctx.drawImage(image,0,0,canvas.width,canvas.height);
+      image.close?.();
+      texture.image=canvas; // 同一個來源的貼圖共用 source，設一次即可
+      for(const each of textures)each.needsUpdate=true;
+    }
+    // 同一張圖被兩個取樣設定不同的貼圖共用時會上傳兩次，不能在第一次之後就放掉
+    if(textures.size===1)releaseSource(texture);
+  }
+}
 
 const optionalVehicles={garbage_truck:6.5,bus:12};
 const catalog={
@@ -65,6 +106,13 @@ function cloneRig(template){
   return clone;
 }
 
+// P3 memory：色碼字串只解析一次（Color.set(字串) 每次都跑一遍正規表示式）；沒給選項時共用同一個空物件
+const parsedTints=new Map(),noOptions=Object.freeze({});
+function parsedTint(style){
+  let color=parsedTints.get(style);
+  if(!color)parsedTints.set(style,color=new T.Color(style));
+  return color;
+}
 export function createModelAssets(scene){
   const loader=new GLTFLoader(),decoder=new DRACOLoader();
   decoder.setDecoderPath(new URL('../vendor/three-examples/libs/draco/gltf/',import.meta.url).href);
@@ -78,9 +126,16 @@ export function createModelAssets(scene){
     try{
       const answer=await fetch(url);
       if(!answer.ok)return;
-      const model=await loader.parseAsync(await answer.arrayBuffer(),new URL('.',url).href);
+      const file=await answer.arrayBuffer();
+      const model=await loader.parseAsync(file,new URL('.',url).href);
+      // 第三輪記憶體：解析完，檔案本身與載入器切出來的資料區塊都不再讀了（各頂點屬性與貼圖已另外複製出去）。
+      // 十四個模型合計 11 MB，原本要等完整回收才清得掉；這裡直接歸還。
+      const body=model.parser?.extensions?.KHR_binary_glTF?.body;
+      if(body instanceof ArrayBuffer)body.transfer?.(0);
+      file.transfer?.(0);
       if(disposed)return;
       const source=model.scene;
+      slimTextures(source,key);
       markBareSkin(key,source);
       source.updateMatrixWorld(true);
       const bounds=new T.Box3().setFromObject(source),size=bounds.getSize(new T.Vector3());
@@ -104,12 +159,36 @@ export function createModelAssets(scene){
       const dimensions=adjusted.getSize(new T.Vector3()).toArray().map(n=>+n.toFixed(3));
       const bottom=+adjusted.min.y.toFixed(3);
       const batches=[];
-      if(key==='car_ev'||key==='scooter_parked'||key==='rider_scooter'||optionalVehicles[key])template.traverse(obj=>{
+      const batched=key==='car_ev'||key==='scooter_parked'||key==='rider_scooter'||optionalVehicles[key];
+      if(batched)template.traverse(obj=>{
         if(!obj.isMesh||obj.isSkinnedMesh)return;
         const geometry=obj.geometry.clone().applyMatrix4(obj.matrixWorld);
+        dropArraysAfterUpload(geometry); // 第三輪記憶體：不做視錐裁切、不再改內容，上傳後放掉 CPU 端陣列
         const inst=new T.InstancedMesh(geometry,obj.material,600); // 停車格整排機車也用寫實模型（原本 180）
         inst.count=0;inst.frustumCulled=false;inst.castShadow=true;inst.receiveShadow=true;
+        inst.setColorAt(0,instanceTint.set('#fff')); // 先配置好顏色緩衝，第一次上傳前就能標成動態
+        uploadInstances(inst);
         scene.add(inst);batches.push(inst);
+      });
+      // 第三輪記憶體：模型的頂點資料（十四個模型合計約 25 MB）上傳後就沒有人讀了。
+      //   · 整批畫的車輛：畫的是上面複製出來的那一份，原本那份（template 裡的）從頭到尾不會進場景，現在就放掉。
+      //   · 路人與具名角色：每個人是 template 的複製品、共用同一份幾何。外框先在這裡算好——
+      //     蒙皮網格的外框會隨複製品一起複製（three.js 的 SkinnedMesh.copy），之後新建複製品不必再讀頂點；
+      //     陣列等第一次上傳完就放掉。WebGL context 還回來時整個渲染器重建（模型重新載入），不靠這些陣列重傳。
+      template.traverse(obj=>{
+        const geometry=obj.geometry;
+        if(!obj.isMesh||!geometry||geometry.userData.dcSlim)return;
+        geometry.userData.dcSlim=true;
+        if(batched){
+          for(const attribute of [...Object.values(geometry.attributes),geometry.index]){
+            const holder=attribute?.isInterleavedBufferAttribute?attribute.data:attribute;
+            if(holder?.array){freeBuffer(holder.array);holder.array=null;}
+          }
+          return;
+        }
+        geometry.computeBoundingBox();geometry.computeBoundingSphere();
+        if(obj.isSkinnedMesh){obj.computeBoundingBox();obj.computeBoundingSphere();}
+        dropArraysAfterUpload(geometry);
       });
       assets.set(key,{template,animations:model.animations,dimensions,bottom,batches,pool:[],used:0,figure:key.startsWith('npc_')});
     }catch{}finally{pending.delete(key);}
@@ -120,16 +199,23 @@ export function createModelAssets(scene){
       Promise.all(Object.entries(optionalVehicles)
         .filter(([key])=>manifest?.models?.[key]&&!disposed)
         .map(([key,length])=>load(key,'length',length)))).catch(()=>{});
+  const ready=Promise.all([...defaults,optional]);
+  // P3 memory：模型都解完就關掉 Draco 的 worker（最多 4 個，各有一份 WASM 解碼器與它的堆積），不必留到遊戲結束
+  ready.then(()=>decoder.dispose());
   return {
-    ready:Promise.all([...defaults,optional]),
+    ready,
     begin(){
       for(const asset of assets.values()){
         asset.used=0;
         for(const item of asset.pool)item.object.visible=false;
-        for(const batch of asset.batches)batch.count=0;
+        for(const batch of asset.batches){batch.count=0;batch.visible=false;} // P3：沒用到的不送進繪製
       }
     },
-    draw(key,x,z,heading,{moving=false,dt=0,tint,trousers,stature=1,build=1,complexion=0,speed=1.28,ground=0,lean=0,pitch=0,impact=null,idlePose=0,lod=1,breathe=false,dye=1}={}){
+    // 這一幀擺完之後呼叫：每一批只上傳用到的那幾個位置（原本每擺一個就把整批 600 個位置標成要重傳）
+    finish(){
+      for(const asset of assets.values())for(const batch of asset.batches)if(batch.count)uploadInstances(batch);
+    },
+    draw(key,x,z,heading,{moving=false,dt=0,tint,trousers,stature=1,build=1,complexion=0,speed=1.28,ground=0,lean=0,pitch=0,impact=null,idlePose=0,lod=1,breathe=false,dye=1}=noOptions){
       const asset=assets.get(key);
       if(!asset)return false;
       if(asset.batches.length){
@@ -147,9 +233,9 @@ export function createModelAssets(scene){
         }
         matrix.updateMatrix();
         for(const batch of asset.batches){
-          const idx=batch.count++;
-          batch.setMatrixAt(idx,matrix.matrix);batch.instanceMatrix.needsUpdate=true;
-          batch.setColorAt(idx,instanceTint.set(tint??'#fff'));batch.instanceColor.needsUpdate=true;
+          const idx=batch.count++;batch.visible=true;
+          batch.setMatrixAt(idx,matrix.matrix);
+          batch.setColorAt(idx,parsedTint(tint??'#fff'));
         }
         asset.used++;
         return true;
@@ -195,7 +281,7 @@ export function createModelAssets(scene){
         const paint={value:new T.Color('#898b8d')},colored={value:0},skinTone={value:0},pants={value:new T.Color('#41474f')},pantsEnabled={value:0};
         object.traverse(o=>{
           if(!o.isMesh)return;
-          o.geometry.computeBoundingBox();
+          if(!o.geometry.boundingBox)o.geometry.computeBoundingBox(); // 載入時已算好（頂點陣列上傳後就放掉了）
           const {min,max}=o.geometry.boundingBox;
           const span=Math.max(.001,max.y-min.y),bare=Boolean(o.geometry.getAttribute('dcBare'));
           const tintMaterial=original=>{
@@ -285,10 +371,10 @@ export function createModelAssets(scene){
       }
       // dye 是換色濃度（1 是路人原本的程度）；具名角色用較濃的顏色，才看得出是角色設定的衣服
       item.colored.value=tint&&key!=='grandma_scooter'?dye:0;
-      if(tint)item.paint.value.set(tint);
+      if(tint)item.paint.value.copy(parsedTint(tint));
       item.skinTone.value=complexion;
       item.pantsEnabled.value=trousers?dye:0;
-      if(trousers)item.pants.value.set(trousers);
+      if(trousers)item.pants.value.copy(parsedTint(trousers));
       // 具名角色站著時加上和林總、美玲姐一樣的呼吸（約 4 秒一次，身高 ±0.5%）與繞腳底的輕晃；原點在腳底，腳不離地
       const idle=breathe&&!moving?1:0,t=idle*(item.idleClock??0),breath=idle*Math.sin(t*1.55);
       const wide=stature*build*(1+.003*breath);

@@ -3,8 +3,8 @@
 // options 每筆：{ text, feedback, insight, isGrandma, bonusLabel, hint }
 // onPick(option) 由遊戲層結算，回傳 { deltas, bonusLabel }。
 
-import { h, fill, interaction, formatDelta, arrowFocus } from '../dom.js?v=3501bbea';
-import { T, METER_IDS, METER_NAMES } from '../strings.js?v=3501bbea';
+import { h, fill, interaction, formatDelta, arrowFocus, scrollCue } from '../dom.js?v=13a65466';
+import { T, METER_IDS, METER_NAMES } from '../strings.js?v=13a65466';
 
 export function deltaChips(deltas, className = 'chips') {
   const items = METER_IDS.filter((id) => deltas?.[id]).map((id) => {
@@ -68,12 +68,13 @@ export function runChoice({ layer, prompt, note, options, onPick, signal, sfx, o
       result.hidden = false;
       actions.replaceChildren(nextBtn);
       nextBtn.focus({ preventScroll: true });
-      // 小螢幕解說可能落在黏底按鈕後面：捲到看得見（scroll-margin 讓出按鈕高度）
-      result.scrollIntoView({ block: 'nearest' });
+      // 選項換成結果，是新的一頁：從頂端讀起（選項很多、捲到下面才選的時候，不會停在半路）
+      panel.scrollTop = 0;
       onState?.('result');
     }
 
     layer.replaceChildren(panel);
+    scrollCue(panel);
     // 焦點放在面板本身：動作鍵不會誤選第一個選項。數字鍵直接選；方向鍵移到選項上再按動作鍵也行。
     panel.focus({ preventScroll: true });
     onState?.('choice', options.length);

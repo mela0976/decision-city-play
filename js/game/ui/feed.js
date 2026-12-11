@@ -2,9 +2,9 @@
 // 八種外框都是通用樣式（直播、行車紀錄器、限時動態、論壇、群組、短影音、線上會議、與 AI 的對話），
 // 不模仿任何真實平台的標誌、配色與版面。有圖的貼文用 9:16 直式圖置中，兩側用同一張圖模糊放大鋪滿。
 
-import { h, interaction, reducedMotion } from '../dom.js?v=3501bbea';
-import { T, ZH_T } from '../strings.js?v=3501bbea';
-import { icon } from './icons.js?v=3501bbea';
+import { h, interaction, reducedMotion, releaseArt } from '../dom.js?v=13a65466';
+import { T, ZH_T } from '../strings.js?v=13a65466';
+import { icon } from './icons.js?v=13a65466';
 
 const BASE_MS = 2200;
 const PER_CHAR_MS = 12;
@@ -168,8 +168,11 @@ export function playFeed({ layer, assets, posts, year, signal, sfx, onPost }) {
       const ms = Math.min(MAX_MS, BASE_MS + length * PER_CHAR_MS);
       const frame = h('article', { class: `post post--${post.format}${post.image ? ' has-image' : ''}`, dataset: { id: post.id, format: post.format }, vars: { '--ms': `${ms}ms` } });
       frame.append(...(FRAMES[post.format] || FRAMES.forum)(post, assets, { index, total: posts.length, ms }).filter(Boolean));
+      // 上一則的圖先放掉再換下一則（每則都是新做的 art，不重複使用舊節點）
+      const old = [...backdrop.children, ...slot.children];
       backdrop.replaceChildren(post.image ? assets.art(post.image, { kind: 'cover' }) : '');
       slot.replaceChildren(frame);
+      for (const node of old) releaseArt(assets, node);
       if (reducedMotion()) frame.classList.add('is-still');
       sfx?.play('select');
       onPost?.(post, index);
@@ -189,6 +192,7 @@ export function playFeed({ layer, assets, posts, year, signal, sfx, onPost }) {
     return () => {
       clearTimeout(timer);
       root.remove();
+      releaseArt(assets, root);
     };
   });
 }

@@ -1,4 +1,4 @@
-import * as T from '../vendor/three.module.min.js?v=3501bbea';
+import * as T from '../vendor/three.module.min.js?v=13a65466';
 
 // The HDR scene is sampled once at full resolution. Bright texels contribute to
 // an eight-tap ring in the composite, while local lamp glows stay world-space.
@@ -32,8 +32,15 @@ export function createBloom(renderer) {
   const screen=new T.Mesh(new T.PlaneGeometry(2,2),material);
   screen.frustumCulled=false;
   post.add(screen);
+  let idleFrames=0;
   return {
+    // 第二輪記憶體：沒在用光暈的時候（白天、畫質降級）連續 5 秒就把半浮點的畫面緩衝與它的深度緩衝還掉
+    // （桌機 1280×720 約 11 MB、手機約 9 MB）；入夜再用到時 Three.js 會自動重新配置。
+    idle(){
+      if(target.width>1&&++idleFrames>300){target.dispose();target.setSize(1,1);idleFrames=0;}
+    },
     render(scene,view,amount) {
+      idleFrames=0;
       if(amount<.02) {
         renderer.render(scene,view);
         return;

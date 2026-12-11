@@ -1,6 +1,35 @@
-import osm from './data/xinyi-osm.json' with { type:'json' };
+import packed from './data/xinyi-osm.pack.json' with { type:'json' };
 import ecologyPond from './data/xinyi-ecology-pond.json' with { type:'json' };
+import {breathe,decisions,signature} from './data/baked.mjs?v=13a65466'; // R2 boot
 
+// R2 boot：開機讀的是重新編碼過的 xinyi-osm.pack.json（tools/map/pack-osm.mjs：一欄一個陣列、座標存整數差值，
+// gzip 後少約四成）。這裡還原成與 xinyi-osm.json 相同的結構；座標 整數/1e7 與原檔的浮點數逐位元相同。
+let osm=(()=>{
+  function points(col){
+    const out=new Array(col.n.length);
+    let lat=0,lon=0,at=0;
+    for(let i=0;i<out.length;i++){
+      const list=out[i]=new Array(col.n[i]);
+      for(let k=0;k<list.length;k++,at++){lat+=col.lat[at];lon+=col.lon[at];list[k]=[lat/1e7,lon/1e7];}
+    }
+    return out;
+  }
+  const {roads:r,buildings:b}=packed,roadPoints=points(r),buildingPoints=points(b);
+  let id=0;
+  const roads=roadPoints.map((line,i)=>[id+=r.id[i],r.name[i],r.kind[i],r.oneway[i],r.layer[i],line,r.width[i],r.lanes[i]]);
+  id=0;
+  const buildings=buildingPoints.map((ring,i)=>[id+=b.id[i],b.name[i],b.h[i],b.levels[i],ring]);
+  return {origin:packed.origin,bounds:packed.bounds,attribution:packed.attribution,roads,buildings,water:packed.water};
+})();
+// 原始地圖資料的簽章（座標差值逐一混進去）：給「建物有沒有蓋在路上」這種在 worldSignature 算出來之前就要用的烘焙資料
+const rawSignature=(()=>{
+  let h=0x811c9dc5;
+  for(const col of [packed.roads,packed.buildings]){
+    for(let i=0;i<col.lat.length;i++)h=Math.imul(Math.imul(h^col.lat[i],16777619)^col.lon[i],16777619);
+    for(let i=0;i<col.n.length;i++)h=Math.imul(h^col.n[i],16777619);
+  }
+  return signature().add(h).add(packed.roads.n.length).add(packed.buildings.n.length).done();
+})();
 export const metersPerUnit=.105;
 export const geographicOrigin=osm.origin;
 export const geographicBounds=osm.bounds;
@@ -84,6 +113,7 @@ for(const [id,name,kind,oneway,layer,points,widthTag,lanes] of osm.roads) {
     }
   }
 }
+await breathe(); // R2 boot：模組頂層的長計算之間把主執行緒讓出去（見 data/baked.mjs）
 const groups=new Int32Array(roadNodes.length).fill(-1);
 let largest=-1,largestSize=0;
 for(const node of roadNodes) {
@@ -107,8 +137,17 @@ function insert(map,item,x0,y0,x1,y1) {
       map.get(k).push(item);
     }
 }
-for(const r of roads) insert(roadCells,r,Math.min(r[0],r[2])-r[4],Math.min(r[1],r[3])-r[4],
-  Math.max(r[0],r[2])+r[4],Math.max(r[1],r[3])+r[4]);
+// R2 boot：與 insert 相同的格子範圍；每格另外記路段編號（ids，同順序），給下面的型別陣列用
+roads.forEach((r,index)=>{
+  const x0=Math.min(r[0],r[2])-r[4],y0=Math.min(r[1],r[3])-r[4],x1=Math.max(r[0],r[2])+r[4],y1=Math.max(r[1],r[3])+r[4];
+  for(let y=Math.floor(y0/cellSize);y<=Math.floor(y1/cellSize);y++)
+    for(let x=Math.floor(x0/cellSize);x<=Math.floor(x1/cellSize);x++){
+      const k=key(x,y);
+      let list=roadCells.get(k);
+      if(!list){roadCells.set(k,list=[]);list.ids=[];}
+      list.push(r);list.ids.push(index);
+    }
+});
 
 export function nearestOnRoad(x,y,r) {
   const [ax,ay,bx,by]=r,dx=bx-ax,dy=by-ay;
@@ -116,10 +155,56 @@ export function nearestOnRoad(x,y,r) {
   return {x:ax+dx*t,y:ay+dy*t,t,d:Math.hypot(x-ax-dx*t,y-ay-dy*t)};
 }
 export function roadDistance(x,y,r) {return nearestOnRoad(x,y,r).d;}
-export function roadAt(x,y,inset=0,minWidth=0) { // A26 apply road width to car navigation.
-  return (roadCells.get(key(Math.floor(x/cellSize),Math.floor(y/cellSize)))??[]).some(r=>(!minWidth||r[4]>=minWidth&&r[5].way.kind!=='pedestrian'&&r[5].way.layer===0)&&roadDistance(x,y,r)<=r[4]/2-inset);
+// R2 boot：roadAt 是開機時被呼叫最多次的查詢（建人行道、騎樓、行道樹、路邊設施、招牌排版，合計上百萬次）。
+// 原本每次都用 some() 建一個閉包、每條路配置一個 {x,y,t,d} 物件再算 Math.hypot。
+// 現在每格把路段攤成型別陣列（ax、ay、dx、dy、寬），用同一組運算式算最近點；距離先比平方：
+// 明顯在內或在外（留百萬分之一的相對餘量，遠大於捨入誤差）就直接回答，貼著邊界的才用原本的 Math.hypot 判斷，結果逐位元相同。
+// 全部格子共用幾個大陣列（每格各配一組型別陣列的話，光配置就要幾十毫秒）：格子鍵 → 第幾格，cellStart 是各格在大陣列裡的起點。
+const roadLine=new Float64Array(roads.length*4); // 每條路：ax、ay、dx、dy
+const roadEligible=new Uint8Array(roads.length); // roadOptions 的 componentOnly 條件
+const roadWide=new Uint8Array(roads.length); // roadAt 的 minWidth 條件：不是行人徒步區、在地面層
+roads.forEach((r,i)=>{
+  roadLine[i*4]=r[0];roadLine[i*4+1]=r[1];roadLine[i*4+2]=r[2]-r[0];roadLine[i*4+3]=r[3]-r[1];
+  roadWide[i]=r[5].way.kind!=='pedestrian'&&r[5].way.layer===0?1:0;
+  roadEligible[i]=groups[r[5].a]===largest&&groups[r[5].b]===largest&&roadWide[i]?1:0;
+});
+const roadCellIndex=new Map(),roadCellStart=new Int32Array(roadCells.size+1);
+let roadEntries=0;
+for(const list of roadCells.values())roadEntries+=list.length;
+const cellRoadF=new Float64Array(roadEntries*5),cellRoadId=new Int32Array(roadEntries); // 每格每條路：ax、ay、dx、dy、寬
+{
+  let cell=0,at=0;
+  for(const [k,list] of roadCells){
+    roadCellIndex.set(k,cell);roadCellStart[cell++]=at;
+    const ids=list.ids;
+    for(let n=0;n<ids.length;n++,at++){
+      const id=ids[n];
+      cellRoadF[at*5]=roadLine[id*4];cellRoadF[at*5+1]=roadLine[id*4+1];cellRoadF[at*5+2]=roadLine[id*4+2];cellRoadF[at*5+3]=roadLine[id*4+3];
+      cellRoadF[at*5+4]=roads[id][4];cellRoadId[at]=id;
+    }
+    list.ids=null;
+  }
+  roadCellStart[cell]=at;
 }
-export function roadOptions(x,y,count=5,componentOnly=true) {
+export function roadAt(x,y,inset=0,minWidth=0) { // A26 apply road width to car navigation.
+  const cell=roadCellIndex.get(key(Math.floor(x/cellSize),Math.floor(y/cellSize)));
+  if(cell===undefined)return false;
+  const f=cellRoadF;
+  for(let n=roadCellStart[cell],end=roadCellStart[cell+1],i=n*5;n<end;n++,i+=5){
+    const w=f[i+4];
+    if(minWidth&&!(w>=minWidth&&roadWide[cellRoadId[n]]))continue;
+    const limit=w/2-inset;
+    if(!(limit>=0))continue; // 距離不會是負的
+    const ax=f[i],ay=f[i+1],dx=f[i+2],dy=f[i+3];
+    const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));
+    const ex=x-ax-dx*t,ey=y-ay-dy*t,d2=ex*ex+ey*ey,l2=limit*limit;
+    if(d2>l2*1.000001)continue;
+    if(d2<l2*.999999||Math.hypot(ex,ey)<=limit)return true;
+  }
+  return false;
+}
+// 原本的寫法：引數不是有限數字或 count 不是非負整數時仍走這裡（排序、slice 對這些值的行為照舊）。
+function roadOptionsGeneric(x,y,count,componentOnly) {
   const nearby=new Set();
   const eligible=r=>!componentOnly||groups[r[5].a]===largest&&groups[r[5].b]===largest&&r[5].way.kind!=='pedestrian'&&r[5].way.layer===0;
   for(let size=0;size<=14 && nearby.size<Math.max(22,count*2);size++) {
@@ -128,6 +213,62 @@ export function roadOptions(x,y,count=5,componentOnly=true) {
   }
   return [...(nearby.size?nearby:roads.filter(eligible))]
     .map(r=>({...nearestOnRoad(x,y,r),r})).sort((a,b)=>a.d-b.d).slice(0,count);
+}
+// R2 boot：最近的幾條路。原本每擴大一圈都把整個方塊重掃一遍、把候選放進 Set、每條各建一個物件再整批排序。現在：
+//   · 新找到的路只會來自最外面那一圈，所以每圈只掃外圈的格子；順序和原本掃整個方塊時遇到外圈格子的順序相同
+//     （由上到下、由左到右），候選的先後不變；
+//   · 候選用路段編號記（世代戳記去重複），距離用同一組運算式算；
+//   · 只留距離最小的 count 條：距離相同時先遇到的排前面，與原本「穩定排序後取前 count 個」逐項相同。
+const optionStamp=new Int32Array(roads.length);
+let optionGen=0,optionCand=new Int32Array(256);
+export function roadOptions(x,y,count=5,componentOnly=true) {
+  if(!(Number.isInteger(count)&&count>=0&&Number.isFinite(x)&&Number.isFinite(y)))return roadOptionsGeneric(x,y,count,componentOnly);
+  const gen=++optionGen;
+  let n=0;
+  const ix=Math.floor(x/cellSize),iy=Math.floor(y/cellSize),want=Math.max(22,count*2);
+  for(let size=0;size<=14&&n<want;size++){
+    for(let cy=-size;cy<=size;cy++){
+      const edge=cy===-size||cy===size;
+      for(let cx=-size;cx<=size;cx+=edge?1:Math.max(1,size*2)){
+        const cell=roadCellIndex.get(key(ix+cx,iy+cy));
+        if(cell===undefined)continue;
+        for(let i=roadCellStart[cell],end=roadCellStart[cell+1];i<end;i++){
+          const id=cellRoadId[i];
+          if(optionStamp[id]===gen||componentOnly&&!roadEligible[id])continue;
+          optionStamp[id]=gen;
+          if(n===optionCand.length){const grown=new Int32Array(n*2);grown.set(optionCand);optionCand=grown;}
+          optionCand[n++]=id;
+        }
+      }
+    }
+  }
+  const all=n===0; // 14 圈內都沒有：改看全部路段（依編號）
+  const total=all?roads.length:n,bestD=[],bestId=[];
+  let worst2=Infinity;
+  for(let j=0;j<total&&count>0;j++){
+    const id=all?j:optionCand[j];
+    if(all&&componentOnly&&!roadEligible[id])continue;
+    const ax=roadLine[id*4],ay=roadLine[id*4+1],dx=roadLine[id*4+2],dy=roadLine[id*4+3];
+    const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));
+    const ex=x-ax-dx*t,ey=y-ay-dy*t;
+    if(ex*ex+ey*ey>worst2)continue; // 明顯比目前第 count 名遠
+    const d=Math.hypot(ex,ey);
+    let at=bestD.length;
+    if(at===count){
+      if(!(d<bestD[at-1]))continue;
+      bestD.pop();bestId.pop();at--;
+    }
+    while(at>0&&bestD[at-1]>d)at--;
+    bestD.splice(at,0,d);bestId.splice(at,0,id);
+    if(bestD.length===count){const w=bestD[count-1];worst2=w*w*1.000001;}
+  }
+  const result=new Array(bestD.length);
+  for(let k=0;k<bestD.length;k++){
+    const id=bestId[k],ax=roadLine[id*4],ay=roadLine[id*4+1],dx=roadLine[id*4+2],dy=roadLine[id*4+3];
+    const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));
+    result[k]={x:ax+dx*t,y:ay+dy*t,t,d:bestD[k],r:roads[id]};
+  }
+  return result;
 }
 export function random(seed) {return ((Math.sin(seed*127.1+91.7)*43758.5453)%1+1)%1;}
 const colors=['#a08c7c','#7c9091','#c4ad84','#869077','#967d78','#aaa299','#8f8b8f'];
@@ -170,8 +311,11 @@ const elevatedRoofIds=new Set([
   1339401633,1339401646,1339401647,1339401650,1339401654,
   1339401655,1339401657,1339401658,1339401659,1340000486,
 ]);
+await breathe();
 export const elevatedRoofs=osm.buildings.filter(([id])=>elevatedRoofIds.has(id))
   .map(([id,,,,points])=>({id,points:points.map(point=>toWorld(...point))}));
+// R2 boot：「這棟建物是不是蓋在有名字的車道中心線上」（blocksRoad，沿每條路逐點做點在多邊形內判斷）記在烘焙檔
+const blockedDecide=decisions('blockedBuildings',rawSignature);
 export const buildings=osm.buildings.filter(([id])=>!undergroundStations.has(id)&&!elevatedRoofIds.has(id)).map(([id,name,h,levels,points])=>{
   const polygon=points.map(p=>toWorld(...p));
   const xs=polygon.map(p=>p.x),ys=polygon.map(p=>p.y);
@@ -198,7 +342,9 @@ export const buildings=osm.buildings.filter(([id])=>!undergroundStations.has(id)
   const modern=!residential&&x>toWorld(25,121.563).x&&y>toWorld(25.042,121).y&&y<toWorld(25.033,121).y;
   return {osmId:id,x,y,w,h:d,z:elevation*2,elevation,floors,polygon,modern,walkup,residential,
     color:colors[id%colors.length],name:'',...shape};
-}).filter(b=>b.w>5 && b.h>5 && (b.shape||!blocksRoad(b)));
+}).filter(b=>b.w>5 && b.h>5 && (b.shape||!(blockedDecide.replay?blockedDecide.take():blockedDecide.put(blocksRoad(b)))));
+blockedDecide.end();
+osm=null; // 還原出來的座標陣列到這裡用完了（約 6 MB），不必一直留著
 
 function blocksRoad(b){
   const candidates=new Set();
@@ -223,6 +369,7 @@ function blocksRoad(b){
 }
 // 建築角凸進車道（沒蓋到中心線，所以上面的 blocksRoad 沒拿掉）：把凸進去的頂點推回路緣外 2 公尺（保留人行道）。
 // 凸進超過 4 公尺的通常是騎樓或穿越道，不動。畫面與碰撞用同一份輪廓，車子不會再被路邊的房子卡住。
+await breathe();
 const trimmedBuildings=[];
 const siteAnchors=locationDefs.map(([,,lat,lon])=>toWorld(lat,lon));
 for(const b of buildings){
@@ -253,7 +400,64 @@ for(const b of buildings){
 }
 export const trimmedBuildingCount=trimmedBuildings.length;
 export const trimmedBuildingList=trimmedBuildings;
-for(const b of buildings)insert(buildingCells,b,b.x,b.y,b.x+b.w,b.y+b.h);
+// R2 boot：與 insert 相同的格子範圍；每格另外記建物編號（ids，同順序）
+buildings.forEach((b,index)=>{
+  for(let y=Math.floor(b.y/cellSize);y<=Math.floor((b.y+b.h)/cellSize);y++)
+    for(let x=Math.floor(b.x/cellSize);x<=Math.floor((b.x+b.w)/cellSize);x++){
+      const k=key(x,y);
+      let list=buildingCells.get(k);
+      if(!list){buildingCells.set(k,list=[]);list.ids=[];}
+      list.push(b);list.ids.push(index);
+    }
+});
+// R2 boot：建物輪廓另存一份型別陣列 polygonData：每棟先是由頂點算出的外框 minX、maxX、minY、maxY，之後是 x、y 交錯；
+// polygonAt[i]、polygonAt[i+1] 是第 i 棟的起訖。inBuilding／worldContact／buildingHeightAt 用它跑同一組運算式，
+// 不必逐點讀 {x,y} 物件；輪廓在這之後不再變動（修剪凸進車道的頂點在上面已經做完）。
+const polygonAt=new Int32Array(buildings.length+1);
+buildings.forEach((b,i)=>{polygonAt[i+1]=polygonAt[i]+4+b.polygon.length*2;});
+const polygonData=new Float64Array(polygonAt[buildings.length]);
+buildings.forEach((b,i)=>{
+  const o=polygonAt[i],points=b.polygon;
+  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+  for(let k=0;k<points.length;k++){
+    const q=points[k];
+    polygonData[o+4+k*2]=q.x;polygonData[o+5+k*2]=q.y;
+    if(q.x<minX)minX=q.x;if(q.x>maxX)maxX=q.x;if(q.y<minY)minY=q.y;if(q.y>maxY)maxY=q.y;
+  }
+  polygonData[o]=minX;polygonData[o+1]=maxX;polygonData[o+2]=minY;polygonData[o+3]=maxY;
+});
+// 與 contains 相同的射線判斷（o、e 是這棟在 polygonData 裡的起訖）。先看外框：y 在外框之外時沒有任何一邊跨過這條水平線
+// （判斷式本身的結論，與捨入無關）；x 在外框外超過百萬分之一單位時，每一條跨線的邊不是全在左邊就是全在右邊，
+// 跨線的邊數必為偶數，結果一定是外面。
+function containsPacked(x,y,o,e){
+  const p=polygonData;
+  if(y<p[o+2]||y>=p[o+3]||x<p[o]-1e-6||x>p[o+1]+1e-6)return false;
+  let inside=false;
+  for(let i=o+4,j=e-2;i<e;j=i,i+=2){
+    const ay=p[i+1],by=p[j+1];
+    if((ay>y)!==(by>y)&&x<(p[j]-p[i])*(y-ay)/(by-ay)+p[i])inside=!inside;
+  }
+  return inside;
+}
+function intersectsPacked(x,y,a,b,angle,o,e){
+  if(containsPacked(x,y,o,e))return true;
+  const p=polygonData,u=Math.cos(angle),v=Math.sin(angle);
+  let px=p[e-2],py=p[e-1],sx=(px-x)*u+(py-y)*v,sy=(py-y)*u-(px-x)*v;
+  for(let i=o+4;i<e;i+=2){
+    px=p[i];py=p[i+1];
+    const ex=(px-x)*u+(py-y)*v,ey=(py-y)*u-(px-x)*v;
+    if(Math.min(sx,ex)<a&&Math.max(sx,ex)>-a&&Math.min(sy,ey)<b&&Math.max(sy,ey)>-b){
+      const dx=ex-sx,dy=ey-sy;
+      const t0=dx===0?(Math.abs(sx)<a?-Infinity:Infinity):Math.min((-a-sx)/dx,(a-sx)/dx);
+      const t1=dx===0?Infinity:Math.max((-a-sx)/dx,(a-sx)/dx);
+      const u0=dy===0?(Math.abs(sy)<b?-Infinity:Infinity):Math.min((-b-sy)/dy,(b-sy)/dy);
+      const u1=dy===0?Infinity:Math.max((-b-sy)/dy,(b-sy)/dy);
+      if(Math.max(0,t0,u0)<=Math.min(1,t1,u1))return true;
+    }
+    sx=ex;sy=ey;
+  }
+  return false;
+}
 export const landmarks=buildings.filter(b=>b.shape && !b.id);
 function contains(x,y,polygon) {
   let inside=false;
@@ -306,9 +510,14 @@ export function worldContact(x,y,a,b=a,angle=0){
   for(let iy=Math.floor((y-r)/cellSize);iy<=Math.floor((y+r)/cellSize);iy++){
     for(let ix=Math.floor((x-r)/cellSize);ix<=Math.floor((x+r)/cellSize);ix++){
       const cell=key(ix,iy);
-      for(const building of buildingCells.get(cell)??[]){
-        if(x+r<building.x||x-r>building.x+building.w||y+r<building.y||y-r>building.y+building.h)continue;
-        if(intersectsBody(x,y,a,b,angle,building.polygon))return 'building';
+      const list=buildingCells.get(cell);
+      if(list){
+        const ids=list.ids;
+        for(let i=0;i<list.length;i++){
+          const building=list[i];
+          if(x+r<building.x||x-r>building.x+building.w||y+r<building.y||y-r>building.y+building.h)continue;
+          if(intersectsPacked(x,y,a,b,angle,polygonAt[ids[i]],polygonAt[ids[i]+1]))return 'building';
+        }
       }
       for(const shore of waterCells.get(cell)??[]){
         if(x+r<shore.minX||x-r>shore.maxX||y+r<shore.minY||y-r>shore.maxY)continue;
@@ -318,36 +527,32 @@ export function worldContact(x,y,a,b=a,angle=0){
   }
   return null;
 }
-// P2 perf：多邊形外框（由頂點算出，必定包住多邊形）。查詢框的外接圓碰不到外框時，intersectsBody 一定是 false，可先跳過。
-const polygonBounds=new WeakMap();
-function boundsOf(points){
-  let box=polygonBounds.get(points);
-  if(!box){
-    box={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};
-    for(const p of points){box.minX=Math.min(box.minX,p.x);box.minY=Math.min(box.minY,p.y);box.maxX=Math.max(box.maxX,p.x);box.maxY=Math.max(box.maxY,p.y);}
-    polygonBounds.set(points,box);
-  }
-  return box;
-}
 export function buildingHeightAt(x,y,a,b,heading,except){
   const r=Math.hypot(a,b);
   let height=0;
   for(let iy=Math.floor((y-r)/cellSize);iy<=Math.floor((y+r)/cellSize);iy++){
     for(let ix=Math.floor((x-r)/cellSize);ix<=Math.floor((x+r)/cellSize);ix++){
-      for(const building of buildingCells.get(key(ix,iy))??[]){
+      const list=buildingCells.get(key(ix,iy));
+      if(!list)continue;
+      const ids=list.ids,p=polygonData;
+      for(let i=0;i<list.length;i++){
+        const building=list[i];
         if(building===except||!(building.elevation>height))continue;
-        const box=boundsOf(building.polygon);
-        if(x+r<box.minX||x-r>box.maxX||y+r<box.minY||y-r>box.maxY)continue;
-        if(intersectsBody(x,y,a,b,heading,building.polygon))height=building.elevation;
+        const o=polygonAt[ids[i]]; // 外框與原本 boundsOf(building.polygon) 的值相同
+        if(x+r<p[o]||x-r>p[o+1]||y+r<p[o+2]||y-r>p[o+3])continue;
+        if(intersectsPacked(x,y,a,b,heading,o,polygonAt[ids[i]+1]))height=building.elevation;
       }
     }
   }
   return height;
 }
 export function inBuilding(x,y) {
-  return (buildingCells.get(key(Math.floor(x/cellSize),Math.floor(y/cellSize)))??[])
-    .some(b=>contains(x,y,b.polygon));
+  const ids=buildingCells.get(key(Math.floor(x/cellSize),Math.floor(y/cellSize)))?.ids;
+  if(!ids)return false;
+  for(let i=0;i<ids.length;i++)if(containsPacked(x,y,polygonAt[ids[i]],polygonAt[ids[i]+1]))return true;
+  return false;
 }
+await breathe();
 export const locations=locationDefs.map(([id,name,lat,lon,shape,source,osmId])=>{
   const anchor=toWorld(lat,lon);
   const options=roadOptions(anchor.x,anchor.y,14);
@@ -376,3 +581,13 @@ export function blocked(x,y,r=10) {
   if(x<0||y<0||x>width||y>height||inBuilding(x,y))return true;
   return !roadAt(x,y,-Math.min(r*1.3,20));
 }
+// R2 boot：烘焙資料的簽章（js/engine/data/baked.mjs）。把路段、建物、地點的座標量化到 1/16 單位（約 6.5 公釐）後混在一起：
+// 地圖資料或上面的推導改了就會變；各瀏覽器三角函數末位的差異不會改變它。
+export const worldSignature=(()=>{
+  const s=signature().add(roads.length).add(buildings.length).add(roadNodes.length).add(water.length);
+  const q=v=>Math.round(v*16);
+  for(const r of roads)s.add(q(r[0])).add(q(r[1])).add(q(r[2])).add(q(r[3])).add(q(r[4])).add(r[5].way.layer);
+  for(const b of buildings){s.add(b.osmId).add(b.polygon.length).add(q(b.x)).add(q(b.y)).add(q(b.w)).add(q(b.h)).add(q(b.elevation)).add(b.modern?1:0).add(b.residential?1:0);}
+  for(const site of locations)s.add(q(site.x)).add(q(site.y)).add(Math.round(site.viewHeading*4096));
+  return s.done();
+})();

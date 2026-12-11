@@ -1,7 +1,7 @@
-import * as T from '../vendor/three.module.min.js?v=3501bbea';
-import {venuePoint} from '../venue-entrances.mjs?v=3501bbea'; // A27
-import {officeDoor,officeLeaf} from '../office-entrance.mjs?v=3501bbea';
-import {metersPerUnit as unit} from '../world.mjs?v=3501bbea';
+import * as T from '../vendor/three.module.min.js?v=13a65466';
+import {venuePoint} from '../venue-entrances.mjs?v=13a65466'; // A27
+import {officeDoor,officeLeaf} from '../office-entrance.mjs?v=13a65466';
+import {metersPerUnit as unit} from '../world.mjs?v=13a65466';
 
 export function createOfficeDoor(parent,venue=null){ // A27 share the sliding glass hardware
   const halfLeaf=venue?venue.opening/4:officeDoor.halfLeaf;

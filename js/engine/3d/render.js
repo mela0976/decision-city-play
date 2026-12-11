@@ -1,20 +1,21 @@
-import {nearOfficeDoor,officePoint,officeDoor} from '../office-entrance.mjs?v=3501bbea';
-import {createSkyLight,drawAtmosphereOverlay} from './sky-light.js?v=3501bbea';
-import * as T from '../vendor/three.module.min.js?v=3501bbea';
-import {mobileTextures} from './city-primitives.js?v=3501bbea'; // 手機降級
-import {drawCockpit} from '../car-cockpit.js?v=3501bbea'; // A26
-import {createMapRenderer,drawTouch,surface} from '../overlay.js?v=3501bbea';
-import {placeLabel,landmarkLabel,playerLabel,uiLabel} from '../labels.mjs?v=3501bbea'; // i18n
-import {buildings,landmarks,locations,scooterSpeed,toWorld,roads,civicWalkway} from '../world.mjs?v=3501bbea';
-import {createActors} from './actors.js?v=3501bbea';
-import {homeTruck} from '../fixtures.mjs?v=3501bbea';
-import {streetCrowds} from '../crowds.mjs?v=3501bbea';
-import {xinyiBusBay} from './street-life.js?v=3501bbea';
-import {createFarCity} from './far-city.js?v=3501bbea'; // A20 far-city
-import {createOsmCity} from './osm-city.js?v=3501bbea';
-import {drain,later,release,releaseAfter,setUploader} from './idle-work.js?v=3501bbea'; // P2 perf
-import {metersPerUnit as unit} from '../world.mjs?v=3501bbea';
-import {cameraFraction,cameraObstacles,planFlyover,streetSkylineView} from './camera.js?v=3501bbea';
+import {nearOfficeDoor,officePoint,officeDoor} from '../office-entrance.mjs?v=13a65466';
+import {createSkyLight,drawAtmosphereOverlay} from './sky-light.js?v=13a65466';
+import * as T from '../vendor/three.module.min.js?v=13a65466';
+import {mobileTextures,minimalMemory,phoneMemory} from './city-primitives.js?v=13a65466'; // 手機降級
+import {drawCockpit} from '../car-cockpit.js?v=13a65466'; // A26
+import {createMapRenderer,drawTouch,surface} from '../overlay.js?v=13a65466';
+import {placeLabel,landmarkLabel,playerLabel,uiLabel} from '../labels.mjs?v=13a65466'; // i18n
+import {buildings,landmarks,locations,scooterSpeed,toWorld,roads,civicWalkway} from '../world.mjs?v=13a65466';
+import {createActors} from './actors.js?v=13a65466';
+import {homeTruck} from '../fixtures.mjs?v=13a65466';
+import {streetCrowds} from '../crowds.mjs?v=13a65466';
+import {xinyiBusBay} from './street-life.js?v=13a65466';
+import {createFarCity} from './far-city.js?v=13a65466'; // A20 far-city
+import {buildOsmCity} from './osm-city.js?v=13a65466';
+import {drain,draining,later,release,releaseAfter,reset as resetIdleWork,setUploader} from './idle-work.js?v=13a65466'; // P2 perf
+import {reclaimNow,shrinkSource} from './gpu-only.js?v=13a65466';
+import {metersPerUnit as unit} from '../world.mjs?v=13a65466';
+import {cameraFraction,cameraObstacles,planFlyover,streetSkylineView} from './camera.js?v=13a65466';
 
 const officeBuilding=buildings.find(b=>b.shape==='office');
 const xinyiView=toWorld(25.03291,121.56645);
@@ -68,20 +69,108 @@ function nearStatics(objects,x,z){
   if(nearIndex.length>1)nearIndex.sort((a,b)=>a-b);
   return nearIndex;
 }
-export function createRenderer(canvas,minimapCanvas,overlay,context,createGoogleLayer,forceGoogle=false,capture=null) {
+// P3：建立渲染器（主要是建城市）是一段數秒的主執行緒工作。buildRenderer 是 generator，在各階段之間 yield：
+//   createRenderer      一口氣跑完，立刻回傳（截圖工具、場景比對、測試）；
+//   createRendererAsync 一般遊戲用：累積超過 50 ms 就把主執行緒讓出去一次（yieldToMain，見下），
+//                       開機時標題畫面的點擊、動畫、計時器不會被整段卡住。
+export function createRenderer(...args) {
+  const steps=buildRenderer(...args);
+  for(;;){const step=steps.next();if(step.done)return step.value;}
+}
+// 讓出主執行緒的方式：用 MessageChannel 丟一則訊息給自己，收到再繼續。
+//   · 原本用 scheduler.yield()：它的接續工作排在一般工作「前面」，建置期間每 50 ms 讓一次、每次都馬上插隊回來，
+//     計時器與 load 事件一直輪不到（實測計時器最久停 4.8 秒）：序幕的打字動畫不動、載入百分比卡住。
+//   · setTimeout(0) 不插隊，但連續呼叫會被瀏覽器拉長到每次至少 4 ms，而且分頁在背景時被拖到一秒一次。
+//   · 訊息是一般優先序的工作：排在已經到期的計時器、load 事件、輸入之後，沒有 4 ms 下限，背景分頁也不會被拖慢。
+// 通道第一次要讓的時候才建（Node 的檢查腳本載入這個模組時不會留著一個開著的連接埠）。
+let yieldPort=null,yieldResume=null;
+function yieldToMain(){
+  if(typeof MessageChannel!=='function')return new Promise(resolve=>setTimeout(resolve,0));
+  if(!yieldPort){
+    const channel=new MessageChannel();
+    channel.port1.onmessage=()=>{const resume=yieldResume;yieldResume=null;resume?.();};
+    yieldPort=channel.port2;
+  }
+  return new Promise(resolve=>{yieldResume=resolve;yieldPort.postMessage(0);});
+}
+export async function createRendererAsync(...args) {
+  const steps=buildRenderer(...args),doc=args[0].ownerDocument;
+  let deadline=performance.now()+50;
+  for(;;){
+    const step=steps.next();
+    if(step.done)return step.value;
+    if(performance.now()>=deadline&&(typeof MessageChannel==='function'||!doc.hidden)){
+      await yieldToMain();
+      deadline=performance.now()+50;
+    }
+  }
+}
+function* buildRenderer(canvas,minimapCanvas,overlay,context,createGoogleLayer,forceGoogle=false,capture=null) {
   const view=new T.WebGLRenderer({canvas,context,alpha:false});
   const has=capture?.has??(()=>true);
   const atmosphere=createSkyLight(view,context,canvas.ownerDocument,has('sky-light'));
   const {scene,sun,bloom,panoramas}=atmosphere;
   const camera=new T.PerspectiveCamera(66,1,.12,850);
   // P2 perf：一般遊戲把由貼圖衍生的貼圖延到開始騎乘後才算；截圖工具（capture）照舊當場算
-  const city=createOsmCity(scene,canvas.ownerDocument,view.capabilities.getMaxAnisotropy(),has,!capture);
-  if(!capture){releaseAfter(30000);setUploader(texture=>view.initTexture(texture));}
+  // 貼圖預先上傳要在建城市之前就接好：建城市現在會分段讓出主執行緒，途中到達的貼圖也能趁空檔先上傳
+  // 第二輪記憶體：預先上傳改成「每畫一幀最多送 2 MB」。瀏覽器把像素送到繪圖行程用的共用記憶體，
+  // 大小跟著「同一幀裡累積送了多少」長到最多 16 MB，長大後不會縮回去，而且 renderer 與繪圖行程各算一次
+  // （實測見 tests/evidence/perf/r2-mem-upload-cost.mjs：同樣 8 張貼圖，一口氣傳留下 383 MB，分幀傳留下 189 MB）。
+  // 原本每張貼圖一個背景工作，主執行緒一閒下來就連續傳好幾張；現在只排進佇列，由 draw() 每幀放行。
+  // 額度照經過的時間算（每 1/60 秒 2 MB、至少一張）：幀率低的時候一次多放一些，不會拖很久才傳完，來源畫布也能早點放掉。
+  // 一次的上限：低記憶體級 8 MB（來源每張約 1 MB，不讓共用記憶體長大）；電腦版 64 MB（來源每張 4 MB，
+  // 留在網頁行程比共用記憶體長到上限更佔空間，寧可早點傳完換成小的）。
+  const uploadQueue=[],uploadRate=(2<<20)*60,uploadCap=mobileTextures?8<<20:64<<20;
+  let lastPump=0;
+  const pumpByTime=()=>{
+    const now=performance.now();
+    pumpUploads(clamp((now-lastPump)*.001*uploadRate,2<<20,uploadCap));
+    lastPump=now;
+  };
+  function pumpUploads(budget){
+    let sent=0;
+    while(uploadQueue.length&&(sent===0||sent<budget)){
+      const texture=uploadQueue.shift(),image=texture.image;
+      if(!image||!image.width)continue; // 來源已放掉
+      if(view.properties.get(texture).__version===texture.version){shrinkSource(texture);continue;} // 已經在畫面用到時傳過：只把來源換小
+      view.initTexture(texture);
+      sent+=image.data?image.data.byteLength:image.width*image.height*4;
+      shrinkSource(texture); // 電腦版：來源畫布還要留給背景工作讀，先換成小的（見 gpu-only.js）
+    }
+  }
+  // 畫面沒有在更新的時候（引擎還在建置、還沒畫第一幀）不等 draw()：隔 0.1 秒以上就自己放行一次，
+  // 貼圖早點上傳、來源畫布早點換小，不會整批堆到第一幀。
+  if(!capture)setUploader(texture=>{
+    uploadQueue.push(texture);
+    if(performance.now()-lastPump>100)pumpByTime();
+  });
+  yield;
+  const city=yield* buildOsmCity(scene,canvas.ownerDocument,view.capabilities.getMaxAnisotropy(),has,!capture);
+  yield;
+  if(!capture)releaseAfter(30000);
   // A20 far-city。P2 perf：一般遊戲時遠景排在上街後的第一件背景工作（截圖工具照舊當場建）
-  const wantFarCity=has('far-city');
+  // 第二輪記憶體：最低記憶體級不建遠景外殼（顯示記憶體裡最大的一塊幾何，約 43 MB；條件見 city-primitives.js）
+  // 第六輪記憶體：?farCity=0 不建遠景（量測對照用）
+  const wantFarCity=has('far-city')&&(Boolean(capture)||!minimalMemory)&&new URLSearchParams(canvas.ownerDocument.defaultView.location.search).get('farCity')!=='0';
   let farCity=null;
   if(wantFarCity&&capture)farCity=createFarCity(city.group,canvas.ownerDocument);
-  else if(wantFarCity)later(()=>{if(!disposed)farCity=createFarCity(city.group,canvas.ownerDocument);},true);
+  // 第三輪記憶體：低記憶體級以下，遠景建完（上街後幾秒）再請瀏覽器回收一次：上街後排隊做的事（遠景分格、貼圖衍生圖、
+  // 號誌圖集）到這時大多做完了，留下的暫時物件不必等到抵達下一站。測試直接清空佇列時（draining）不做。
+  // 手機級：上街後晚 2.5 秒才開始建遠景。上街那一秒主角周圍的區塊、路名牌與招牌圖集一起上傳，繪圖行程會衝高幾十 MB、
+  // 過幾秒才退；遠景的網格錯開這一段再傳（實測合計峰值少約 20 MB）。天際線晚兩三秒補上，其他級不變。
+  // 第六輪記憶體：低記憶體級以下，開始建遠景的那一件工作先回收一次。上街後這兩三秒（區塊展開、延後的貼圖工作）留下的暫時物件
+  // 還沒收，遠景的分格與頂點陣列又疊上去，renderer 正好在這時最高（1920×1080 實測合計峰值少約 20–30 MB）。
+  // 建遠景本來就是一件上百毫秒的長工作，多停的這一下（電腦約 40 ms）併在裡面。
+  else if(wantFarCity)later(()=>{
+    const make=()=>{
+      if(disposed)return;
+      if(reclaimOften&&released&&!draining()){reclaimNow();reclaimedAt=lastClock;}
+      farCity=createFarCity(city.group,canvas.ownerDocument,true,()=>{
+        if(reclaimOften&&released&&!draining())setTimeout(()=>{if(!disposed){reclaimNow();reclaimedAt=lastClock;}},400);
+      });
+    };
+    if(phoneMemory&&!draining())setTimeout(make,2500);else make();
+  },true);
   let tiles=null,sessionStarted=false,disposed=false;
   function loadTiles(){
     if(!createGoogleLayer||sessionStarted)return;
@@ -95,15 +184,88 @@ export function createRenderer(canvas,minimapCanvas,overlay,context,createGoogle
   const actorLayer=capture?new T.Group():scene;
   if(capture)scene.add(actorLayer);
   const actors=createActors(actorLayer,city.glow,city.parkedScooters);
+  yield;
   const map=createMapRenderer(minimapCanvas);
-  const ctx=overlay.getContext('2d');
+  yield;
+  // 第四輪記憶體：2D 疊圖層（地點標籤、提示箭頭、版權標註、暗角、觸控按鈕）改畫在一張**不放進頁面**的畫布，
+  // 每幀畫完當成貼圖疊進 WebGL 畫面（composeUi）。
+  // 原因：頁面上一張每幀重畫、蓋滿整個畫面的透明畫布，瀏覽器要替它留好幾份交換用的畫面（繪圖行程裡的全螢幕緩衝）；
+  // 不放進頁面的畫布只有一份，加上 WebGL 裡一張同尺寸的貼圖。只有這張畫布的頁面實測：1920×1080 繪圖行程少約 33 MB、
+  // 1440×900 二倍解析度少約 41 MB（tests/evidence/perf/r4-mem-canvas-cost.mjs）；遊戲裡的差距在量測起伏內（約 0–50 MB）。
+  // 截圖工具（capture）與有 Google 圖磚的模式（疊圖層要蓋在圖磚標註上）照舊用頁面上那張。
+  // 取捨：阿嬤模組與回憶片段的畫面濾鏡（套在 WebGL 畫布上的 CSS filter）現在也會套到標籤上。
+  // 頁面上那張留著（context 暫時遺失時 2D 備援畫在它上面），平常縮成 0×0。?uiLayer=dom 可改回原本的做法（對照用）。
+  const uiInGl=!capture&&!createGoogleLayer&&new URLSearchParams(canvas.ownerDocument.defaultView.location.search).get('uiLayer')!=='dom';
+  const uiCanvas=uiInGl?canvas.ownerDocument.createElement('canvas'):overlay;
+  // 第六輪記憶體：這時頁面上那張（0×0、CSS 撐滿畫面）也不交給合成器（visibility，排版照舊，surface() 照樣量得到大小）。
+  // 它疊在 WebGL 畫布上面，瀏覽器會把它獨立成一張整個畫面大小的合成層，而且畫布元素的內容沒辦法判斷是不是空的，
+  // 整片都點陣化：1280×720 實測多 28 MB 磚塊，1920×1080、二倍解析度的螢幕更多（tests/evidence/perf/r6-mem-*.json）。
+  // 第一次用 3D 畫的時候才藏（context 遺失後重建的那幾秒，2D 備援還畫在它上面）；context 遺失時由 engine/index.js 顯示回來，
+  // 渲染器收掉時還原。
+  let overlayHidden=false;
+  const ctx=uiCanvas.getContext('2d');
+  let uiTexture=null;
+  const uiScene=uiInGl?new T.Scene():null,uiCamera=new T.OrthographicCamera(-1,1,1,-1,0,1);
+  const uiMaterial=uiInGl?new T.ShaderMaterial({
+    uniforms:{map:{value:null}},depthTest:false,depthWrite:false,transparent:true,
+    // 畫布的像素已是預乘透明度、而且已經是螢幕的色彩空間：原樣疊上去（與瀏覽器合成頁面時的算法相同）
+    blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.OneFactor,blendDstAlpha:T.OneMinusSrcAlphaFactor,
+    vertexShader:'varying vec2 uiUv;void main(){uiUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader:'uniform sampler2D map;varying vec2 uiUv;void main(){gl_FragColor=texture2D(map,uiUv);}',
+  }):null;
+  if(uiInGl){const quad=new T.Mesh(new T.PlaneGeometry(2,2),uiMaterial);quad.frustumCulled=false;uiScene.add(quad);}
+  // 第六輪記憶體：街景有鍵盤焦點時，頁面在畫布內緣畫一圈 2px 細線（css/base.css 的 #city:focus-visible）。
+  // 用 CSS 的 outline 畫，瀏覽器要替一張整個畫面大小的合成層點陣化（1920×1080 實測繪圖行程多 50–60 MB，
+  // tests/evidence/perf/r6-mem-*.json）。疊圖層畫進 WebGL 時改由這裡畫在疊圖層上：畫布標上 data-ring="gl"，
+  // CSS 就不畫 outline、只把顏色放在 --city-ring（觸控操作時是 none，不畫）。顏色每半秒讀一次（阿嬤模組會換重點色）。
+  if(uiInGl)canvas.dataset.ring='gl';
+  let ringColor='',ringRead=-Infinity;
+  function focusRing(w,h){
+    if(!canvas.matches(':focus-visible'))return;
+    const now=performance.now();
+    if(now-ringRead>500){ringRead=now;ringColor=getComputedStyle(canvas).getPropertyValue('--city-ring').trim();}
+    if(!ringColor||ringColor==='none')return;
+    ctx.strokeStyle=ringColor;ctx.lineWidth=2;
+    ctx.strokeRect(1,1,w-2,h-2);
+  }
+  function composeUi(){
+    if(overlay.width||overlay.height){overlay.width=0;overlay.height=0;} // 2D 備援用過之後還原成 0×0
+    if(!uiTexture||uiTexture.image.width!==uiTexture.userData.w||uiTexture.image.height!==uiTexture.userData.h){
+      uiTexture?.dispose();
+      uiTexture=new T.CanvasTexture(uiCanvas);
+      uiTexture.userData.w=uiCanvas.width;uiTexture.userData.h=uiCanvas.height;
+      uiTexture.colorSpace=T.NoColorSpace;uiTexture.premultiplyAlpha=true;uiTexture.generateMipmaps=false;
+      uiTexture.minFilter=uiTexture.magFilter=T.LinearFilter;
+      uiMaterial.uniforms.map.value=uiTexture;
+    }
+    uiTexture.needsUpdate=true;
+    const autoClear=view.autoClear;
+    view.autoClear=false;
+    view.render(uiScene,uiCamera);
+    view.autoClear=autoClear;
+  }
   const projected=new T.Vector3(),base=new T.Vector3(),position=new T.Vector3(),aim=new T.Vector3(),offset=new T.Vector3(),arm=new T.Vector3(),desired=new T.Vector3();
   const spots=new Map(locations.map(site=>[site.id,site]));
-  let sizeW=0,sizeH=0,dpr=0,quality=capture?.quality??2,pressure=0,meanFrame=1/60,lastClock=0,lastView=-1;
-  const maxQuality=capture?.quality??2;
+  // 量測用：?pinQuality=0|1|2 固定畫質等級、不隨幀率升降（headless 的軟體繪圖很慢，不固定的話永遠量到最低畫質）
+  const pinned=capture?null:new URLSearchParams(canvas.ownerDocument.defaultView.location.search).get('pinQuality');
+  const maxQuality=capture?.quality??(phoneMemory?1:2); // 手機級以下的畫質最高停在第 1 級（解析度上限 1.25、近景半徑 265 公尺）
+  let sizeW=0,sizeH=0,dpr=0,quality=pinned!==null?Math.min(Number(pinned),maxQuality):maxQuality,pressure=0,meanFrame=1/60,lastClock=0,lastView=-1;
   let calm=0,raisedAt=-Infinity,raiseBlockedUntil=0,elapsed=0,nearRadius=0;
   let heading=0,roll=0,lastHeading=0,statsClock=-1;
+  // ?reclaim=0 關掉主動回收（量測對照用）
+  // 一次回收主執行緒要停 100–150 ms（電腦），所以高畫質（第四輪以前的一般級）只在建完城市與上街第一幀這兩個本來就會頓的時候做；
+  // 遠景建完、抵達時的回收只給低記憶體級以下（手機、平板、4 GB 以下的電腦：記憶體比順暢要緊）。
+  let released=false,reclaimedAt=0,travelled=0,travelX=0,travelZ=0;
+  const reclaimOnStreet=!capture&&new URLSearchParams(canvas.ownerDocument.defaultView.location.search).get('reclaim')!=='0';
+  const reclaimOften=reclaimOnStreet&&mobileTextures;
   let frameWidth=0,frameHeight=0;
+  // 第五輪記憶體：標準級（預設）的 WebGL 畫布最多畫約 100 萬像素，畫面再由瀏覽器放大到視窗大小。
+  // 畫布的交換緩衝（繪圖行程裡同時有六、七張畫布大小的緩衝）、深度緩衝都跟著像素數走：
+  // 1920×1080 原本 207 萬像素，改成 1320×742；MacBook（1440×900、DPR 2）原本最高 1800×1125，同樣降到約 100 萬。
+  // 1280×720（92 萬）與手機（390×844 在畫質 1 是 51 萬）不受影響。高畫質不設上限。?pixelBudget=百萬像素 可改（量測對照用）。
+  // 實測見 tests/evidence/perf/r5-mem-*.json。
+  const budgetParam=Number(new URLSearchParams(canvas.ownerDocument.defaultView.location.search).get('pixelBudget'));
+  const pixelBudget=capture?Infinity:(budgetParam>0?budgetParam:phoneMemory?1:Infinity)*1e6;
   function project(x,y,z) {
     projected.set(x*unit,y,z*unit).project(camera);
     if (projected.z<-1 || projected.z>1 || Math.abs(projected.x)>1 || Math.abs(projected.y)>1) return null;
@@ -129,9 +291,10 @@ export function createRenderer(canvas,minimapCanvas,overlay,context,createGoogle
   }
   function setShadow(){
     sun.shadow.map?.dispose();sun.shadow.map=null;
-    const size=quality===2?1024:quality===1?768:512;
+    const size=quality===2?(mobileTextures?768:1024):quality===1?768:512; // 低記憶體級最高畫質的陰影圖也用 768
     sun.shadow.mapSize.set(size,size);
   }
+  if(pinned!==null||quality!==2)setShadow();
   let orbit=null,orbitKey=null,wuxingView=null;
   const scenicRoads=new Map([['wuxingSouth',toWorld(25.02892,121.56282)],
     ['songrenSouth',toWorld(25.0322,121.56815)]]);
@@ -159,16 +322,23 @@ export function createRenderer(canvas,minimapCanvas,overlay,context,createGoogle
     canvas.dataset.aerial=String(aerial);
     if(useTiles)loadTiles();
     if(!useTiles)tiles?.hide();
-    const dimensions=surface(overlay,ctx);
+    // 第五輪記憶體：疊圖層畫進 WebGL 畫面時，解析度跟 WebGL 畫布一樣就好——它最後就是以畫布的解析度合成出去，
+    // 畫得比畫布細只是多佔一張大畫布（1920×1080 時 8 MB，另有繪圖行程裡的副本）。上一幀的 dpr；第一幀照舊。
+    const dimensions=surface(overlay,ctx,uiInGl&&dpr?Math.min(dpr,phoneMemory?1.5:2):phoneMemory?1.5:2,uiCanvas);
     if(!dimensions) return;
     const {w,h}=dimensions;
     const snap=lastView!==viewRevision||Boolean(canvas.dataset.flyoverCamera)&&!state.flyover;
     const dt=clamp(clock-lastClock,0,.05);
-    if(!snap&&!capture) adjustQuality(dt);
+    if(!snap&&!capture&&pinned===null) adjustQuality(dt);
+    // 第三輪記憶體：上街的第一幀畫完後請瀏覽器回收一次（見 gpu-only.js 的 reclaimNow）。這一幀本來就要展開主角周圍的區塊、
+    // 上傳幾何，是全場最長的一幀，再多停一下不容易察覺；建城市、載模型、排招牌留下的暫時物件在這裡清掉。
+    const firstStreetFrame=dt>0&&!capture&&!released;
+    if(firstStreetFrame)released=true;
     if(dt>0&&!capture)release(); // P2 perf：模擬開始走（玩家上街）才做延後的工作
     lastClock=clock;
     // 記憶體：手機（觸控）最高畫質的解析度上限壓到 1.5（DPR 3 的手機原本是 2），drawing buffer 與後製緩衝約少 44%
-    const requestedDpr=Math.min(devicePixelRatio||1,quality===2?(mobileTextures?1.5:2):quality===1?1.25:.85);
+    let requestedDpr=Math.min(devicePixelRatio||1,quality===2?(mobileTextures?1.5:2):quality===1?1.25:.85);
+    if(w*h*requestedDpr*requestedDpr>pixelBudget)requestedDpr=Math.floor(Math.sqrt(pixelBudget/(w*h))*64)/64; // 1/64 為單位，視窗大小不變時不會來回跳
     if (w!==sizeW||h!==sizeH||dpr!==requestedDpr) {
       dpr=requestedDpr;sizeW=w;sizeH=h;
       view.setPixelRatio(dpr);view.setSize(w,h,false);
@@ -504,7 +674,7 @@ export function createRenderer(canvas,minimapCanvas,overlay,context,createGoogle
     // 而是每秒最多推 40 公尺，讓區塊一個一個換；近景與遠景用同一個值，交界不重疊也不留空。
     const radiusTarget=state.flyover?535:quality===2?340:265;
     nearRadius=snap||capture||!nearRadius||state.flyover?radiusTarget:nearRadius+clamp(radiusTarget-nearRadius,-40*dt,40*dt);
-    city.update(focus.x*unit,focus.y*unit,night,raining,quality,clock,lamps,Boolean(state.flyover),time,nearRadius);
+    city.update(focus.x*unit,focus.y*unit,night,raining,quality,clock,lamps,Boolean(state.flyover),time,nearRadius,camera);
     farCity?.update(focus.x*unit,focus.y*unit,has('night')?night:0,quality,Boolean(state.flyover),w<650,nearRadius); // A20 far-city
     state.inActorView=inActorView; // P2 perf：同一個函式，不必每幀新建
     state.cameraInside=camera.position.y<.12||(!aerial&&cameraFraction(bounds,camera.position,camera.position)===0);
@@ -518,8 +688,9 @@ export function createRenderer(canvas,minimapCanvas,overlay,context,createGoogle
     canvas.dataset.avatarModel=state.avatarModel;
     if(!canvas.dataset.textUv)canvas.dataset.textUv=JSON.stringify(city.textUv);
     view.info.reset();
+    if(uploadQueue.length)pumpByTime();
     if(bloom && has('night') && quality===2 && lamps>.10) bloom.render(scene,camera,lamps*.28);
-    else view.render(scene,camera);
+    else{view.render(scene,camera);bloom?.idle();}
 
     ctx.clearRect(0,0,w,h);
     drawAtmosphereOverlay(ctx,canvas,{w,h,time,clock,filter,raining,night,googleReady:tileView?.ready,enabled:has('sky-light')});
@@ -642,6 +813,21 @@ export function createRenderer(canvas,minimapCanvas,overlay,context,createGoogle
     }
     if(driving&&state.cockpit&&!aerial&&!capture)drawCockpit(ctx,w,h,player.speed*unit,state.carSteer??0); // A26
     if(!capture){drawTouch(ctx,w,h,state);map(state);}
+    if(uiInGl){
+      focusRing(w,h);composeUi();
+      if(!overlayHidden){overlay.style.visibility='hidden';overlayHidden=true;}
+    }
+    // 低記憶體級以下：之後每騎完一段（走了 400 公尺以上、離上次至少 20 秒）停下來的那一幀（抵達、任務卡要出現）再回收一次。
+    // （試過「停下來半秒後」：抵達時模擬常常馬上暫停，這一段不會再跑，回收延到下一次出發才做，就太晚了。）
+    // 沿路的區塊一格一格展開（算人行道、展開頂點），每秒配置幾十 MB 的暫時物件，騎一分鐘 renderer 行程會多 90 MB 左右。
+    // 騎乘途中不做（會頓一下）。
+    if(reclaimOnStreet&&dt>0){
+      if(firstStreetFrame){reclaimNow();reclaimedAt=clock;travelX=x;travelZ=z;travelled=0;}
+      else if(reclaimOften){
+        travelled+=Math.hypot(x-travelX,z-travelZ);travelX=x;travelZ=z;
+        if(travelled>400&&player.speed<1&&Math.abs(clock-reclaimedAt)>20){reclaimNow();reclaimedAt=clock;travelled=0;}
+      }
+    }
     if(capture||snap||clock-statsClock>.5) {
       const {calls,triangles}=view.info.render;
       canvas.dataset.engineStats=JSON.stringify({calls,triangles,dpr,quality,textures:city.loadedTextures.length,panoramas:panoramas.keys(),ads:city.loadedAds,models:actors.loaded(),modelBounds:actors.bounds()});
@@ -650,11 +836,15 @@ export function createRenderer(canvas,minimapCanvas,overlay,context,createGoogle
   };
   draw.ready=actors.ready;
   // P2 perf：測試用。立刻建完延後的區塊、遠景與貼圖衍生圖；scene 供場景雜湊比對
-  draw.finishStreaming=()=>{city.finishAll();drain();};
+  draw.finishStreaming=()=>{city.finishAll();drain();pumpUploads(Infinity);};
   draw.scene=scene;
   draw.info=view.info; // 記憶體量測用
-  // E3 WebGL context 還回來：Three.js 會自己重傳貼圖與幾何，這裡補做渲染器算出來的貼圖
+  draw.memory=()=>city.memory();
+  draw.resetStreamStats=()=>city.resetStream();
+  draw.prepareAll=()=>city.prepareAll();
+  draw.packSelfTest=()=>city.packSelfTest(); // 第五輪記憶體：區塊壓縮的自我檢查（量測工具用）
+  // P3 memory：一般遊戲時 context 還回來改由 index.js 整個重建（CPU 端副本上傳後已放掉，無法重傳）；這個只留給截圖工具
   draw.restore=()=>{atmosphere.restore();sun.shadow.map?.dispose();sun.shadow.map=null;lastView=-1;};
-  draw.dispose=()=>{disposed=true;setUploader(null);farCity?.dispose();tiles?.dispose();actors.dispose();atmosphere.dispose();view.dispose();};
+  draw.dispose=()=>{disposed=true;if(uiInGl){delete canvas.dataset.ring;overlay.style.visibility='';}uiTexture?.dispose();uiMaterial?.dispose();setUploader(null);if(!capture)resetIdleWork();farCity?.dispose();tiles?.dispose();actors.dispose();atmosphere.dispose();view.dispose();};
   return draw;
 }

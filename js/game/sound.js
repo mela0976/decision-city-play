@@ -3,9 +3,11 @@
 //   · 配樂切換用半秒左右的交叉淡化；語音播放時配樂自動壓低。
 //   · 三條音量（音樂、語音、音效）加一個全部靜音，存在偏好設定裡。
 //   · 每一次「要播、要停」都記在 log 裡（最多 600 筆），自動化驗收靠它確認行為——無頭瀏覽器聽不到聲音。
+//   · 記憶體：全部用 <audio> 串流，不把整首解碼成 AudioBuffer（一首 45 秒立體聲解開約 16 MB）。
+//     配樂同時最多兩首（交叉淡化那半秒），語音播完就清空來源；播放器重複使用，一整局建立的數量是固定的。
 
-import { synth, canSynth } from './audio.js?v=3501bbea';
-import { LANG } from './lang.js?v=3501bbea';
+import { synth, canSynth } from './audio.js?v=13a65466';
+import { LANG } from './lang.js?v=13a65466';
 
 const FADE_SEC = 0.5;
 const DUCK_LEVEL = 0.28;
@@ -101,21 +103,60 @@ export function createSound({ assets, prefs = {}, onPrefs = () => {} }) {
     return true;
   };
 
-  /** 一個音檔一個 <audio>，接進 Web Audio 的音量節點（iOS 上 <audio> 自己的 volume 不能調）。 */
-  const makeTrack = (info, out, { loop = false, gain = 1 } = {}) => {
+  // ── 播放器池 ──
+  // 一個播放器＝一個 <audio>＋接進 Web Audio 的來源節點與音量節點（iOS 上 <audio> 自己的 volume 不能調）。
+  // 播完的播放器清空來源後放回池裡重複使用：一整局會播上千段語音與音效，每段都新建一組的話，
+  // 用過的 <audio> 與節點要等瀏覽器回收（實測會堆到二、三十組才收一次），手機上播放器數量也有上限。
+  const POOL_KEEP = 4;
+  const idle = [];
+  const counts = { made: 0, active: 0 };
+  const acquire = () => {
+    const slot = idle.pop();
+    if (slot) return slot;
     const el = new Audio();
-    el.preload = 'auto';
-    el.loop = loop;
-    el.src = info.src;
-    const node = ctx.createGain();
-    node.gain.value = gain;
+    el.preload = 'none';
+    const gain = ctx.createGain();
+    let source = null;
     try {
-      ctx.createMediaElementSource(el).connect(node);
+      source = ctx.createMediaElementSource(el);
+      source.connect(gain);
     } catch {
       /* 接不上就算了，這一軌不出聲 */
     }
+    counts.made += 1;
+    return { el, gain, source };
+  };
+  const recycle = (slot) => {
+    const { el, gain, source } = slot;
+    el.pause();
+    el.removeAttribute('src');
+    el.preload = 'none';
+    el.load(); // 沒有來源時 load() 會放掉已下載與已解碼的資料
+    gain.disconnect();
+    if (idle.length < POOL_KEEP) idle.push(slot);
+    else source?.disconnect(); // 池滿了：拆開讓瀏覽器回收
+  };
+  /** 放掉池裡閒置的播放器（切到背景、記憶體吃緊時）。 */
+  const dropIdle = () => {
+    for (const slot of idle.splice(0)) slot.source?.disconnect();
+  };
+
+  /** 用一個播放器播一個音檔。track.on() 掛的事件在 stop() 時一併解除（播放器會被下一段聲音重複使用）。 */
+  const makeTrack = (info, out, { loop = false, gain = 1 } = {}) => {
+    const slot = acquire();
+    const { el, gain: node } = slot;
+    const listeners = new AbortController();
+    el.loop = loop;
+    el.playbackRate = 1;
+    el.preservesPitch = true;
+    el.preload = 'auto';
+    el.src = info.src;
+    node.gain.cancelScheduledValues(ctx.currentTime);
+    node.gain.value = gain;
     node.connect(out);
+    counts.active += 1;
     const track = { el, node, dead: false, wasPlaying: false };
+    track.on = (type, fn) => el.addEventListener(type, fn, { signal: listeners.signal });
     track.play = () => {
       if (track.dead || pauseMode === 'all') {
         track.wasPlaying = true;
@@ -128,10 +169,9 @@ export function createSound({ assets, prefs = {}, onPrefs = () => {} }) {
     track.stop = () => {
       if (track.dead) return;
       track.dead = true;
-      el.pause();
-      el.removeAttribute('src');
-      el.load();
-      node.disconnect();
+      counts.active -= 1;
+      listeners.abort();
+      recycle(slot);
     };
     return track;
   };
@@ -151,7 +191,7 @@ export function createSound({ assets, prefs = {}, onPrefs = () => {} }) {
     const info = key ? assets.audio('music', key) : null;
     if (!info) return;
     const track = makeTrack(info, nodes.duck, { loop: info.loop !== false, gain: 0 });
-    track.el.addEventListener('error', () => assets.markMissing('audio', `music:${key}`));
+    track.on('error', () => assets.markMissing('audio', `music:${key}`));
     music.track = track;
     track.play();
     ramp(track.node.gain, 1);
@@ -351,7 +391,7 @@ export function createSound({ assets, prefs = {}, onPrefs = () => {} }) {
         }
         const mine = { key, track, onEnd };
         voice = mine;
-        track.el.addEventListener('ended', () => {
+        track.on('ended', () => {
           if (voice !== mine) return;
           voice = null;
           record('voice', 'ended', key);
@@ -359,7 +399,7 @@ export function createSound({ assets, prefs = {}, onPrefs = () => {} }) {
           setDuck(false);
           onEnd?.();
         });
-        track.el.addEventListener('error', () => {
+        track.on('error', () => {
           assets.markMissing('audio', `voice:${key}`);
           if (voice === mine) stopVoice('error');
         });
@@ -403,8 +443,8 @@ export function createSound({ assets, prefs = {}, onPrefs = () => {} }) {
             oneShots.delete(track);
             track.stop();
           };
-          track.el.addEventListener('ended', finish);
-          track.el.addEventListener('error', () => {
+          track.on('ended', finish);
+          track.on('error', () => {
             assets.markMissing('audio', `sfx:${key}`);
             finish();
             synth(ctx, nodes.bus.sfx, name);
@@ -460,8 +500,23 @@ export function createSound({ assets, prefs = {}, onPrefs = () => {} }) {
         else resumeTrack(track);
       }
       syncDuck();
-      if (mode === 'all') ctx.suspend().catch(() => {});
-      else if (unlocked) ctx.resume().catch(() => {});
+      if (mode === 'all') {
+        // 切到背景：先載好的下一句與閒置的播放器都放掉（回來用到再建），手機在背景比較不會被系統收掉
+        api.trim();
+        ctx.suspend().catch(() => {});
+      } else if (unlocked) ctx.resume().catch(() => {});
+    },
+
+    /** 放掉可以重建的東西：先載好還沒播的語音、池裡閒置的播放器。正在播的不動。 */
+    trim() {
+      for (const track of preloaded.values()) track.stop();
+      preloaded.clear();
+      dropIdle();
+    },
+
+    /** 播放器數量（自動化驗收與記憶體量測用）：made 一共建過幾個、active 正在用、idle 池裡閒置、preloaded 先載好的語音。 */
+    get stats() {
+      return { made: counts.made, active: counts.active, idle: idle.length, preloaded: preloaded.size };
     },
   };
   return api;

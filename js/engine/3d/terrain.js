@@ -1,7 +1,8 @@
-import * as T from '../vendor/three.module.min.js?v=3501bbea';
-import {water,riverWidthMeters,width,height,metersPerUnit as unit,roadAt,wuxingBounds,toWorld} from '../world.mjs?v=3501bbea';
-import {createBasin} from './basin.js?v=3501bbea';
-import {canvasTexture,hash,matrix,color,shapes} from './city-primitives.js?v=3501bbea';
+import * as T from '../vendor/three.module.min.js?v=13a65466';
+import {water,riverWidthMeters,width,height,metersPerUnit as unit,roadAt,wuxingBounds,toWorld} from '../world.mjs?v=13a65466';
+import {createBasin} from './basin.js?v=13a65466';
+import {canvasTexture,hash,matrix,color,shapes,phoneMemory} from './city-primitives.js?v=13a65466';
+import {releaseSource} from './gpu-only.js?v=13a65466'; // P3 memory：畫一次就不再改的畫布貼圖，上傳後放掉畫布像素
 import landuse from '../data/xinyi-landuse.json' with { type:'json' };
 
 export const riversideCycleways=[ // A23 actors share the rendered OSM cycle paths.
@@ -124,6 +125,11 @@ export function addGround(group,doc,anisotropy) {
   // Ground: a low-res tint mask (paving, verge, grass) multiplied by a tiling detail noise in world space.
   const cover=canvasTexture(doc,1024,1024,(ctx,w,h)=>{
     const designated=toWorld(25.038,121.566);
+    // R2 boot：這張 1024×1024 的底色圖是 65,536 個 4×4 的色塊。原本每塊各組一個 rgb() 字串、設 fillStyle、fillRect（桌機約 40 ms）；
+    // 改成直接把像素寫進 ImageData（約 8 ms）。色值取 Math.round——與畫布解析 rgb() 小數時的捨入相同，
+    // 實測兩種寫法畫出來的一百萬個像素完全一樣（Chrome）。
+    const image=ctx.createImageData(w,h),pixels=new Uint32Array(image.data.buffer);
+    const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
     for(let y=0;y<h;y+=4)for(let x=0;x<w;x+=4){
       const gx=x/w*width,gy=y/h*height;
       const civic=Math.hypot((gx-designated.x)*.92,gy-designated.y)*unit<780;
@@ -131,13 +137,12 @@ export function addGround(group,doc,anisotropy) {
       const patch=hash(Math.floor(x/26),Math.floor(y/18)+7);
       const grain=hash(x/2,y/2);
       const t=.74*patch+.26*grain;
-      ctx.fillStyle=civic
-        ? `rgb(${114+32*t} ${118+27*t} ${108+22*t})`
-        : strip
-          ? `rgb(${99+29*t} ${97+22*t} ${79+20*t})`
-          : `rgb(${95+39*t} ${99+31*t} ${83+26*t})`;
-      ctx.fillRect(x,h-y-4,4,4);
+      const r=Math.round(civic?114+32*t:strip?99+29*t:95+39*t),g=Math.round(civic?118+27*t:strip?97+22*t:99+31*t),
+        b=Math.round(civic?108+22*t:strip?79+20*t:83+26*t);
+      const value=littleEndian?(255<<24|b<<16|g<<8|r)>>>0:(r<<24|g<<16|b<<8|255)>>>0,top=h-y-4;
+      for(let row=top;row<top+4;row++){const o=row*w+x;pixels[o]=value;pixels[o+1]=value;pixels[o+2]=value;pixels[o+3]=value;}
     }
+    ctx.putImageData(image,0,0);
     // Paint mapped vegetation on the existing ground plane, keeping water and
     // authored plaza materials in the higher-resolution geometry pass.
     function greenRing(id,coordinates,local){
@@ -164,7 +169,17 @@ export function addGround(group,doc,anisotropy) {
     for(const [id,kind,,ring] of landuse.features)if(kind==='green')greenRing(id,ring,true);
     ctx.restore();
   });
-  cover.anisotropy=anisotropy;
+  // 第三輪記憶體：手機級把這張底色圖縮成 512×512 再上傳（內容本來就是 4×4 的色塊加上公園的色面，
+  // 手機上看不出差別；顯示記憶體 5.3 → 1.3 MB）。畫的時候仍用原尺寸，色塊的雜湊圖樣不變。
+  if(phoneMemory){
+    const full=cover.image,small=doc.createElement('canvas');
+    small.width=small.height=512;
+    const ctx=small.getContext('2d',{willReadFrequently:true});
+    ctx.imageSmoothingQuality='high';ctx.drawImage(full,0,0,512,512);
+    cover.image=small;cover.needsUpdate=true;
+    full.width=full.height=0;
+  }
+  cover.anisotropy=anisotropy;releaseSource(cover);
   const detail=canvasTexture(doc,256,256,(ctx,w,h)=>{
     const data=ctx.createImageData(w,h);
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -176,7 +191,7 @@ export function addGround(group,doc,anisotropy) {
     ctx.putImageData(data,0,0);
   });
   detail.colorSpace=T.NoColorSpace;
-  detail.wrapS=detail.wrapT=T.RepeatWrapping;detail.anisotropy=anisotropy;
+  detail.wrapS=detail.wrapT=T.RepeatWrapping;detail.anisotropy=anisotropy;releaseSource(detail);
   const soilMaterial=new T.MeshStandardMaterial({map:cover,roughness:1});
   soilMaterial.onBeforeCompile=shader=>{
     shader.uniforms.detailMap={value:detail};

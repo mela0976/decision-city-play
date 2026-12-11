@@ -1,5 +1,5 @@
-import * as T from '../vendor/three.module.min.js?v=3501bbea';
-import {canvasTexture,color,matrix,shapes,TextureLoader} from './city-primitives.js?v=3501bbea';
+import * as T from '../vendor/three.module.min.js?v=13a65466';
+import {canvasTexture,color,matrix,shapes,TextureLoader} from './city-primitives.js?v=13a65466';
 
 const atlasSlots={leaf:0,pod:1,hedge:2,autumn:3};
 const hedgeFaces=[
@@ -78,27 +78,30 @@ export function vegetationMaterials(doc,manifest,anisotropy){
   });
 }
 
-export function populateInstances(mesh,items){
-  items.forEach(([tint,x,y,z,w,h,d,turn,rx,rz],i)=>{
-    matrix.position.set(x,y,z);
-    matrix.rotation.set(rx,turn,rz);
-    matrix.scale.set(w,h,d);
+// P3 memory：實例清單是壓縮形式 {f:Float32Array,n,slots}，每個實例 12 個 float：顏色 3、位置 3、縮放 3、轉角（y、x、z）
+export function populateInstances(mesh,list){
+  const f=list.f;
+  for(let i=0,j=0;i<list.n;i++,j+=12){
+    matrix.position.set(f[j+3],f[j+4],f[j+5]);
+    matrix.rotation.set(f[j+10],f[j+9],f[j+11]);
+    matrix.scale.set(f[j+6],f[j+7],f[j+8]);
     matrix.updateMatrix();
     mesh.setMatrixAt(i,matrix.matrix);
-    mesh.setColorAt(i,color.set(tint));
-  });
+    mesh.setColorAt(i,color.setRGB(f[j],f[j+1],f[j+2]));
+  }
   mesh.computeBoundingSphere();
 }
 
-export function foliageBatch(items,materials){
-  const atlas=new T.InstancedBufferAttribute(Float32Array.from(items,item=>atlasSlots[item[10]]),1);
+export function foliageBatch(list,materials){
+  const atlas=new T.InstancedBufferAttribute(Float32Array.from(list.slots,slot=>atlasSlots[slot]),1);
   const geometries=[nearCards,farCards].map(template=>{
     const geometry=template.clone();
     geometry.setAttribute('atlasTile',atlas);
     return geometry;
   });
-  const mesh=new T.InstancedMesh(geometries[0],materials[0],items.length);
-  populateInstances(mesh,items);
+  const mesh=new T.InstancedMesh(geometries[0],materials[0],list.n);
+  populateInstances(mesh,list);
+  mesh.userData.geometries=geometries; // 區塊收回時兩份都要還（mesh.geometry 只指向目前用的那一份）
   mesh.userData.setLod=far=>{
     const index=Number(far);
     if(mesh.geometry!==geometries[index]){
@@ -109,9 +112,9 @@ export function foliageBatch(items,materials){
   return mesh;
 }
 
-export function landscapeTrunkBatch(items,material){
-  const mesh=new T.InstancedMesh(shapes.cylinder,material,items.length);
+export function landscapeTrunkBatch(list,material,geometry=shapes.cylinder){
+  const mesh=new T.InstancedMesh(geometry,material,list.n);
   mesh.receiveShadow=true;
-  populateInstances(mesh,items);
+  populateInstances(mesh,list);
   return mesh;
 }

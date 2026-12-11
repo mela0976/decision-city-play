@@ -1,13 +1,37 @@
 // 選單與二次確認，都用原生 <dialog>（焦點、Esc、背景失效由瀏覽器處理）。
 
-import { h, fill, arrowFocus } from '../dom.js?v=3501bbea';
-import { T } from '../strings.js?v=3501bbea';
+import { h, fill, arrowFocus } from '../dom.js?v=13a65466';
+import { T } from '../strings.js?v=13a65466';
+import { highQuality, switchQuality } from '../save.js?v=13a65466';
+
+/**
+ * 高畫質開關（第四輪記憶體）：預設畫質壓在 1 GB 以內，打開才用原本的電腦畫質。換畫質要重新載入頁面，
+ * 先問一次（打開時提醒較耗記憶體），確定後重新載入並接續存檔（save.js 的 switchQuality、main.js）。
+ */
+function qualityItem(dialog) {
+  return {
+    id: 'quality',
+    label: () => (highQuality() ? T.menuQualityOn : T.menuQualityOff),
+    onSelect: async () => {
+      const next = !highQuality();
+      // 選單剛關上，它的 close 事件要等下一輪才送出；先讓它送完，不然會被當成二次確認按了取消
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const ok = await askConfirm({ dialog, question: next ? T.qualityAskOn : T.qualityAskOff, yes: T.qualityReload, no: T.qualityCancel });
+      if (ok) switchQuality(next);
+    },
+  };
+}
 
 /**
  * items：[{ id, label, onSelect, danger, keepOpen }]，依序排成一欄。
  * keepOpen 的項目按了不關選單（開關類），其餘先關選單再執行。
+ * 高畫質開關由這裡加在「操作提示」之後（沒有就放在最後一個危險項目之前）。
  */
-export function openMenu({ dialog, items, note, extra = null, version = '' }) {
+export function openMenu({ dialog, items: given, note, extra = null, version = '' }) {
+  const items = [...given];
+  const after = items.findIndex((item) => item.id === 'hint');
+  const at = after >= 0 ? after + 1 : items.findIndex((item) => item.danger);
+  items.splice(at >= 0 ? at : items.length, 0, qualityItem(dialog));
   const buttons = items.map((item, i) => {
     const button = h('button', { type: 'button', class: `btn menu-item${item.danger ? ' btn--danger' : ''}${i === 0 ? ' btn--primary' : ''}`, id: `menu-${item.id}`, text: item.label() });
     button.addEventListener('click', () => {
@@ -90,8 +114,23 @@ export function askConfirm({ dialog, question, yes, no }) {
   });
 }
 
-/** 沒有 closedby 的瀏覽器（Safari）補上點背景關閉。 */
+/**
+ * 面板關掉之後把內容清空：支線清單上千個節點、長輩圖的預覽與底圖、評審速覽的目錄都不必留在關著的對話框裡佔記憶體，
+ * 下次打開本來就會重畫。等這一輪事件處理完才清（別的 close 處理先跑完）；清之前再確認真的還關著。
+ */
+function releaseOnClose(dialogs) {
+  for (const dialog of dialogs) {
+    dialog.addEventListener('close', () => {
+      setTimeout(() => {
+        if (!dialog.open) dialog.replaceChildren();
+      }, 0);
+    });
+  }
+}
+
+/** 所有面板共用的行為：關閉後釋放內容；沒有 closedby 的瀏覽器（Safari）補上點背景關閉。 */
 export function enableLightDismiss(dialogs) {
+  releaseOnClose(dialogs);
   if ('closedBy' in HTMLDialogElement.prototype) return;
   const outside = (e, dialog) => {
     const r = dialog.getBoundingClientRect();

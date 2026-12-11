@@ -2,8 +2,8 @@
 // 完成任務與支線數、提案第一頁標題、遊戲網址），沿用遊戲的深色底與霓虹綠。
 // 能分享檔案就用系統分享（圖片＋網址），不能就下載 PNG 並把網址複製到剪貼簿。全部在本機產生，不上傳。
 
-import { T, LANG, METER_IDS, METER_NAMES } from './strings.js?v=3501bbea';
-import { copyText } from './errors.js?v=3501bbea';
+import { T, LANG, METER_IDS, METER_NAMES } from './strings.js?v=13a65466';
+import { copyText } from './errors.js?v=13a65466';
 
 export const SHARE_W = 1080;
 export const SHARE_H = 1350;
@@ -17,7 +17,14 @@ export let lastShare = null;
 /** 遊戲網址：用頁面宣告的正式網址（本機開發時的 localhost 不能分享），譯版帶上語言。 */
 export function shareUrl() {
   const base = document.querySelector('meta[property="og:url"]')?.getAttribute('content') || FALLBACK_URL;
-  return LANG === 'zh' ? base : `${base}?lang=${LANG}`;
+  if (LANG === 'zh') return base;
+  try {
+    const url = new URL(base);
+    url.searchParams.set('lang', LANG); // main.js 可能已經把 ?lang= 寫進 og:url，用 set 才不會接兩次
+    return url.href;
+  } catch {
+    return base;
+  }
 }
 
 const cssVar = (name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;

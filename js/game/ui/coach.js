@@ -3,8 +3,8 @@
 // 「做到」看的是引擎狀態，不看鍵碼：engine.player 的朝向與位置變化、autoride:change；
 // 地圖：看引擎的 map:change（M 鍵、點小地圖、觸控按鈕都由引擎發）。
 
-import { h } from '../dom.js?v=3501bbea';
-import { T, KEY } from '../strings.js?v=3501bbea';
+import { h } from '../dom.js?v=13a65466';
+import { T, KEY } from '../strings.js?v=13a65466';
 
 export const COACH_STEPS = ['turn', 'forward', 'map', 'auto'];
 const LIMIT_MS = 60000;
@@ -54,7 +54,8 @@ export function createCoach({ root, engine, canRun, isDone, markDone }) {
   const skip = h('button', { type: 'button', class: 'btn btn--small coach-skip', id: 'coach-skip', text: T.coach.skip });
   const time = h('i', { class: 'coach-time', 'aria-hidden': 'true' });
   const panel = h('aside', { id: 'coach', class: 'coach', 'aria-label': T.coach.label, hidden: true }, h('ol', { class: 'coach-list' }, COACH_STEPS.map((s) => items[s])), skip, time);
-  root.append(panel);
+  // 放進 HUD 裡：直向手機上它排在任務牌底下那一格（跟著 HUD 的格線走），任務牌折成兩行也不會被壓到
+  (root.querySelector('#hud') || root).append(panel);
 
   let running = false;
   let done = new Set();

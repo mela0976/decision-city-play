@@ -1,9 +1,9 @@
 // HUD：職稱與立繪、時鐘、四項數值、目前任務與提示、倒數、電台跑馬燈、小地圖外框、選單鈕。
 // 骨架寫在 index.html（小地圖 canvas 要在引擎建立前就存在），這裡只負責填內容。
 
-import { h, formatDelta, reducedMotion } from '../dom.js?v=3501bbea';
-import { T, METER_IDS, METER_NAMES } from '../strings.js?v=3501bbea';
-import { icon } from './icons.js?v=3501bbea';
+import { h, formatDelta, reducedMotion } from '../dom.js?v=13a65466';
+import { T, METER_IDS, METER_NAMES } from '../strings.js?v=13a65466';
+import { icon } from './icons.js?v=13a65466';
 
 export function createHud({ root, assets, onMenu, onRadio, onAutoRide }) {
   const $ = (id) => root.querySelector(`#${id}`);
@@ -47,16 +47,20 @@ export function createHud({ root, assets, onMenu, onRadio, onAutoRide }) {
   els.station.addEventListener('click', onRadio);
 
   let rotateTimer = 0;
+  // 值有變才寫 DOM：倒數每 200 毫秒、提示每次重算都會叫進來，同樣的字不重寫（重寫會讓樣式與版面重算）
+  const shown = { clock: null, task: null, hint: null, timer: undefined, auto: null, meters: {} };
 
   return {
     show(flag) {
-      root.hidden = !flag;
+      if (root.hidden !== !flag) root.hidden = !flag;
     },
     setRole(role, { grandmaOn = false } = {}) {
       els.role.textContent = role?.title || '';
       els.portrait.replaceChildren(assets.art(grandmaOn ? 'grandma_portrait' : role?.portrait, { kind: 'portrait' }));
     },
     setClock(clock) {
+      if (shown.clock === clock) return;
+      shown.clock = clock;
       els.clock.textContent = clock;
       els.clock.setAttribute('datetime', clock);
     },
@@ -64,9 +68,12 @@ export function createHud({ root, assets, onMenu, onRadio, onAutoRide }) {
       for (const id of METER_IDS) {
         const { row, fill, num } = rows[id];
         const value = meters[id] ?? 0;
-        fill.style.setProperty('--v', String(value));
-        num.textContent = String(value);
-        row.classList.toggle('is-danger', id === 'liver' && value >= 80);
+        if (shown.meters[id] !== value) {
+          shown.meters[id] = value;
+          fill.style.setProperty('--v', String(value));
+          num.textContent = String(value);
+          row.classList.toggle('is-danger', id === 'liver' && value >= 80);
+        }
         const delta = deltas?.[id];
         if (delta) {
           const good = id === 'liver' ? delta < 0 : delta > 0;
@@ -77,17 +84,30 @@ export function createHud({ root, assets, onMenu, onRadio, onAutoRide }) {
       }
     },
     setTask(title, hint = '') {
-      els.task.hidden = !title;
-      els.taskTitle.textContent = title || '';
-      els.taskHint.textContent = hint || '';
+      const nextTitle = title || '';
+      const nextHint = hint || '';
+      if (shown.task === nextTitle && shown.hint === nextHint) return;
+      if (els.task.hidden !== !nextTitle) els.task.hidden = !nextTitle;
+      if (shown.task !== nextTitle) els.taskTitle.textContent = nextTitle;
+      if (shown.hint !== nextHint) els.taskHint.textContent = nextHint;
+      // 沒有第二行時整個收掉，牌子不留一條空行
+      if (els.taskHint.hidden !== !nextHint) els.taskHint.hidden = !nextHint;
+      shown.task = nextTitle;
+      shown.hint = nextHint;
     },
     setTimer(seconds) {
-      if (seconds == null) {
+      const s = seconds == null ? null : Math.max(0, Math.ceil(seconds));
+      if (shown.timer === s) return;
+      // 有沒有倒數記在任務牌自己身上（has-timer）：版面要跟著換排法，寫成 class 比讓 CSS 用 :has() 去找便宜
+      const had = shown.timer != null;
+      shown.timer = s;
+      if (s == null) {
         els.timer.hidden = true;
         els.timer.classList.remove('is-urgent');
+        if (had) els.task.classList.remove('has-timer');
         return;
       }
-      const s = Math.max(0, Math.ceil(seconds));
+      if (!had) els.task.classList.add('has-timer');
       els.timer.hidden = false;
       els.timer.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
       els.timer.setAttribute('aria-label', `${T.timeLeft} ${T.seconds(s)}`);
@@ -125,6 +145,9 @@ export function createHud({ root, assets, onMenu, onRadio, onAutoRide }) {
     },
     /** 自動前往的按鈕：有導航點、引擎也支援時才出現；進行中換字。 */
     setAutoRide({ visible, on }) {
+      const key = `${!!visible}|${!!on}`;
+      if (shown.auto === key) return;
+      shown.auto = key;
       els.auto.hidden = !visible;
       els.auto.textContent = on ? T.autoRiding : T.autoRide;
       els.auto.setAttribute('aria-pressed', String(!!on));

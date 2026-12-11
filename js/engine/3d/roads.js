@@ -1,11 +1,11 @@
-import * as T from '../vendor/three.module.min.js?v=3501bbea';
-import {roads,roadNodes,roadAt,roadOptions,inWuxing,toWorld,metersPerUnit as unit} from '../world.mjs?v=3501bbea';
-import {crossingForNode} from '../street-crossings.mjs?v=3501bbea';
-import {canvasTexture,hash,shapes} from './city-primitives.js?v=3501bbea';
-import {xinyiBusBay} from './furniture.js?v=3501bbea';
-import {paintJunctions} from './junction-markings.js?v=3501bbea'; // A24
+import * as T from '../vendor/three.module.min.js?v=13a65466';
+import {roads,roadNodes,roadAt,roadOptions,inWuxing,toWorld,metersPerUnit as unit} from '../world.mjs?v=13a65466';
+import {crossingForNode} from '../street-crossings.mjs?v=13a65466';
+import {canvasTexture,hash,shapes} from './city-primitives.js?v=13a65466';
+import {xinyiBusBay} from './furniture.js?v=13a65466';
+import {paintJunctions} from './junction-markings.js?v=13a65466'; // A24
 
-import {drawSidewalks} from './sidewalks.js?v=3501bbea'; // A24
+import {drawSidewalks} from './sidewalks.js?v=13a65466'; // A24
 const {plane}=shapes;
 const BUS_ROADS=new Set(['忠孝東路四段','忠孝東路五段','仁愛路四段','信義路四段','信義路五段','南京東路五段']);
 export function createRoads({batch,furnitureInstance,doc,group,signs,enabled,sidewalks=drawSidewalks}) { // P2 perf：osm-city 可改成先保留位置、稍後才畫人行道
@@ -44,7 +44,8 @@ export function createRoads({batch,furnitureInstance,doc,group,signs,enabled,sid
     }
     mark.userData.roadMark=true;group.add(mark);signs.push(mark);
   }
-  return {strip,addRoadMark, build(){
+  // R2 boot：steps() 是分段版（每畫 256 條路 yield 一次，手機上整段原本是三百多毫秒的長任務）；build() 一口氣跑完，順序與結果相同。
+  return {strip,addRoadMark, build(){const steps=this.steps();while(!steps.next().done);}, *steps(){
     if(enabled)sidewalks(batch); // A24 raised street and arcade decks
     const busMark=xinyiBusBay(10,-1.66);
     addRoadMark('公車專用',busMark.x,busMark.z,busMark.heading);
@@ -88,7 +89,9 @@ export function createRoads({batch,furnitureInstance,doc,group,signs,enabled,sid
       matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));
       mesh.computeBoundingSphere();group.add(mesh);
     }
+    let painted=0;
     for(const [ax,ay,bx,by,w,{a:from,b:to,way,forward,reverse}] of roads) {
+      if(++painted%256===0)yield;
       const a=[ax,ay],b=[bx,by],span=w*unit;
       if(way.kind==='pedestrian') {strip(a,b,span,-.008,'paving'); // A24 footways pass below intersecting asphalt
         continue;}

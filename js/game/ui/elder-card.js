@@ -2,8 +2,8 @@
 // 底圖缺檔時用程式畫的花色替代，所以沒有素材也下載得到圖。
 // 預覽是一張 <img>（手機可長按存圖），另有一顆下載鈕。
 
-import { h } from '../dom.js?v=3501bbea';
-import { T, LANG } from '../strings.js?v=3501bbea';
+import { h, lazyArt, releaseArt } from '../dom.js?v=13a65466';
+import { T, LANG } from '../strings.js?v=13a65466';
 
 const SIZE = 1080;
 // i18n：日文把日文字型排前面；英文用粗的無襯線系統字
@@ -163,7 +163,7 @@ export function composeElderCard(canvas, { image, variant, caption }) {
 
 export function openElderCard({ dialog, assets, cards, lines }) {
   const canvas = document.createElement('canvas');
-  const preview = h('img', { class: 'elder-preview', alt: '', width: '540', height: '540' });
+  const preview = h('img', { class: 'elder-preview', alt: '', width: '540', height: '540', decoding: 'async' });
   const download = h('a', { class: 'btn btn--primary btn--big', id: 'elder-download', download: T.elderFile, text: T.elderDownload });
   const close = h('button', { type: 'button', class: 'btn btn--small', text: T.close, onClick: () => dialog.close() });
   let baseIndex = 0;
@@ -199,7 +199,7 @@ export function openElderCard({ dialog, assets, cards, lines }) {
         baseIndex = i;
         render();
       });
-      return h('label', { class: 'elder-base' }, input, assets.art(card.image, { kind: 'square', className: `elder-thumb elder-thumb--${i % FALLBACKS.length}` }));
+      return h('label', { class: 'elder-base' }, input, lazyArt(assets.art(card.image, { kind: 'square', className: `elder-thumb elder-thumb--${i % FALLBACKS.length}` })));
     }),
   );
 
@@ -226,6 +226,13 @@ export function openElderCard({ dialog, assets, cards, lines }) {
     () => {
       ticket += 1;
       if (url) URL.revokeObjectURL(url);
+      // 預覽圖（1080×1080）、合成用的畫布與底圖縮圖：關掉就放掉解碼好的畫素。
+      // 節點本身由面板共用的收尾（menu.js 的 releaseOnClose）清空，下次打開整個重畫。
+      preview.removeAttribute('src');
+      download.removeAttribute('href');
+      canvas.width = 0;
+      canvas.height = 0;
+      releaseArt(assets, dialog);
     },
     { once: true },
   );

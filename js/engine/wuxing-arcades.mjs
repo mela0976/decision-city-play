@@ -1,27 +1,37 @@
 // A23 alleys. Distances in metres. The same street-facing bays supply the roof, posts and fixture colliders.
-import {buildings,inWuxing,locations,metersPerUnit as unit,random,roadAt,inBuilding} from './world.mjs?v=3501bbea';
-import {urbanInfill} from './infill.mjs?v=3501bbea';
+import {buildings,inWuxing,locations,metersPerUnit as unit,random,roadAt,inBuilding,worldSignature} from './world.mjs?v=13a65466';
+import {decisions} from './data/baked.mjs?v=13a65466'; // R2 boot
+import {urbanInfill} from './infill.mjs?v=13a65466';
 
 let cached;
 export function wuxingArcades(){ // A24 shared arcade deck footprints
   if(cached)return cached;
   const bays=[];
+  // R2 boot：每個開間往外探三條線、每條最多 32 步。烘焙資料記「這個開間要不要」與深度（0.25 公尺的倍數，或沒碰到任何東西時的 6）。
+  const decide=decisions('wuxingArcades',worldSignature);
   function frontage(x,z,dx,dz,nx,nz,length,seed){
     if(length<2.8)return;
     const count=Math.max(1,Math.round(length/4.5)),span=length/count;
     for(let i=0;i<count;i++){
       const cx=x+dx*(i+.5)*span,cz=z+dz*(i+.5)*span;
       // A facade must face an actual road. Probe both ends so the roof stops short of a crossing.
-      let depth=6,facesRoad=false;
-      for(const along of [-.49,0,.49]){
-        const bx=cx+dx*along*span,bz=cz+dz*along*span;
-        for(let d=.25;d<=8;d+=.25){
-          const px=(bx+nx*d)/unit,py=(bz+nz*d)/unit;
-          if(inBuilding(px,py)){depth=Math.min(depth,d-.25);break;}
-          if(roadAt(px,py,-.3/unit)){depth=Math.min(depth,d-.25);facesRoad=true;break;}
+      let depth=6;
+      if(decide.replay){
+        if(!decide.take())continue;
+        depth=decide.takeByte()/4;
+      }else{
+        let facesRoad=false;
+        for(const along of [-.49,0,.49]){
+          const bx=cx+dx*along*span,bz=cz+dz*along*span;
+          for(let d=.25;d<=8;d+=.25){
+            const px=(bx+nx*d)/unit,py=(bz+nz*d)/unit;
+            if(inBuilding(px,py)){depth=Math.min(depth,d-.25);break;}
+            if(roadAt(px,py,-.3/unit)){depth=Math.min(depth,d-.25);facesRoad=true;break;}
+          }
         }
+        if(!decide.put(facesRoad&&!(depth<1.15)))continue;
+        decide.putByte(depth*4);
       }
-      if(!facesRoad||depth<1.15)continue;
       const nearEntrance=locations.some(site=>Math.hypot(site.x*unit-cx,site.y*unit-cz)<depth+9);
       bays.push({cx,cz,dx,dz,nx,nz,span,depth:Math.min(depth,4.8),seed:seed+17*i,nearEntrance});
     }
@@ -46,6 +56,7 @@ export function wuxingArcades(){ // A24 shared arcade deck footprints
     frontage(p.x+nx*p.depth/2-dx*p.width/2,p.z+nz*p.depth/2-dz*p.width/2,
       dx,dz,nx,nz,p.width,Math.round(p.x*31+p.z));
   }
+  decide.end();
   return cached=bays;
 }
 

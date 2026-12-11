@@ -1,8 +1,8 @@
 // 過場影片：靜音、playsinline、可跳過。
 // 清單裡沒有這支、載入失敗、或 3 秒內播不起來，就直接結束讓流程往下走。
 
-import { h, interaction } from '../dom.js?v=3501bbea';
-import { T } from '../strings.js?v=3501bbea';
+import { h, interaction } from '../dom.js?v=13a65466';
+import { T } from '../strings.js?v=13a65466';
 
 const START_TIMEOUT_MS = 3000;
 
@@ -11,7 +11,7 @@ export function playCutscene({ screen, assets, key, signal }) {
   if (!info) return signal?.aborted ? Promise.reject(new DOMException('flow aborted', 'AbortError')) : Promise.resolve('missing');
 
   return interaction(signal, (done) => {
-    const video = h('video', { playsinline: true, 'webkit-playsinline': true, preload: 'auto', disablepictureinpicture: true, disableremoteplayback: true, tabindex: '-1' });
+    const video = h('video', { playsinline: true, 'webkit-playsinline': true, preload: 'none', width: '1280', height: '720', disablepictureinpicture: true, disableremoteplayback: true, tabindex: '-1' });
     video.muted = true;
     video.defaultMuted = true;
     video.setAttribute('muted', '');
@@ -23,20 +23,26 @@ export function playCutscene({ screen, assets, key, signal }) {
     const root = h('div', { class: 'cutscene' }, video, skip);
 
     let started = false;
-    const startTimer = setTimeout(() => {
-      if (!started) {
-        assets.markMissing('video', key);
-        done('timeout');
-      }
-    }, START_TIMEOUT_MS);
     let capTimer = 0;
-
-    video.addEventListener('playing', () => {
+    const onPlaying = () => {
       if (started) return;
       started = true;
       clearTimeout(startTimer);
       capTimer = setTimeout(() => done('cap'), (info.sec + 4) * 1000);
-    });
+    };
+    const startTimer = setTimeout(() => {
+      if (started) return;
+      // 城市在背景建的時候主執行緒會被長任務佔住，這個計時器可能比 playing 事件先輪到：
+      // 影片其實已經在播（解碼不在主執行緒）就不算逾時
+      if (video.currentTime > 0 || (!video.paused && video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA)) {
+        onPlaying();
+        return;
+      }
+      assets.markMissing('video', key);
+      done('timeout');
+    }, START_TIMEOUT_MS);
+
+    video.addEventListener('playing', onPlaying);
     video.addEventListener('ended', () => done('ended'));
     video.addEventListener('error', () => {
       assets.markMissing('video', key);

@@ -1,9 +1,9 @@
 // 標題畫面：主視覺滿版，標誌是一支直式霓虹招牌；開始／繼續／年鑑。
 // 輸入阿嬤代碼（grandma.json 的 unlock.titleCode）或連點標誌七下會呼叫 onSecret。
 
-import { h, arrowFocus } from '../dom.js?v=3501bbea';
-import { T, ZH_T } from '../strings.js?v=3501bbea';
-import { langSwitch } from './lang-switch.js?v=3501bbea';
+import { h, arrowFocus, releaseArt } from '../dom.js?v=13a65466';
+import { T, ZH_T } from '../strings.js?v=13a65466';
+import { langSwitch } from './lang-switch.js?v=13a65466';
 
 const TAPS_NEEDED = 7;
 const TAP_WINDOW_MS = 4000;
@@ -43,10 +43,23 @@ export function showTitle({ screen, assets, canContinue, continueNote, grandmaOn
 
   arrowFocus(actions, () => [...actions.querySelectorAll('button:not([disabled])')]);
 
+  // 標題主視覺是首屏最大的一張圖（LCP）：圖的請求在這一輪結束才送出，先標成高優先
+  const art = assets.art('title_key', { kind: 'cover', className: 'title-art' });
+  const artImg = art.querySelector('img');
+  if (artImg) {
+    artImg.fetchPriority = 'high';
+    // 原圖尺寸（橫式 1600×900、直式 1080×1920）。版面由外框決定，這裡讓瀏覽器在圖到之前就知道比例
+    artImg.setAttribute('width', '1600');
+    artImg.setAttribute('height', '900');
+    const tall = art.querySelector('source');
+    tall?.setAttribute('width', '1080');
+    tall?.setAttribute('height', '1920');
+  }
+
   const root = h(
     'section',
     { class: `title${grandmaOn ? ' is-grandma' : ''}` },
-    assets.art('title_key', { kind: 'cover', className: 'title-art' }),
+    art,
     h('div', { class: 'title-scrim', 'aria-hidden': 'true' }),
     h('div', { class: 'title-main' }, logo, h('p', { class: 'title-hook', text: T.hook })),
     actions,
@@ -93,6 +106,7 @@ export function showTitle({ screen, assets, canContinue, continueNote, grandmaOn
     destroy() {
       window.removeEventListener('keydown', onKey);
       root.remove();
+      releaseArt(assets, root);
     },
   };
 }

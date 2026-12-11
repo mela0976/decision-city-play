@@ -32,6 +32,18 @@
   --attr-w: min(15rem, 42vw);
   /* 觸控目標 */
   --tap: 48px;
+  /* 字級階層（小的這一端）：內文是 1rem（最小 17px）。
+     --fs-sm：最小的句子字級（15.3px 起），補充說明、出處、署名都用它；
+     --fs-xs：只給兩三個字的標籤與欄位名（13.6px 起），不放句子。 */
+  --fs-xs: 0.8rem;
+  --fs-sm: 0.9rem;
+  /* 玻璃質感：面板後面那層模糊，全站同一個值。手機、平板與「減少透明度」關掉（見下面的 @media），
+     改用較不透明的底色——劇照一直在慢慢推近、城市每一格都在重畫，每一塊模糊都得跟著每格重算 */
+  --glass: blur(8px);
+  /* 疊在劇照上的選項與說明框的底色 */
+  --veil: rgb(5 8 12 / 0.7);
+  /* 朱紅當底色、上面放白字時用這個深一點的（白字對比 5:1；--red 只有 4.1:1） */
+  --red-solid: #cf3524;
   /* 底紋：磨石子（散落的小石粒）與小口磚（細格線），都極淡 */
   --tex-terrazzo:
     radial-gradient(circle at 12% 18%, rgb(255 255 255 / 0.05) 0 1.5px, transparent 2px),
@@ -48,6 +60,36 @@
   --ironwork: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='14' viewBox='0 0 36 14' fill='none' stroke='%23ffffff' stroke-opacity='.34' stroke-width='1'%3E%3Cpath d='M0 7h6M30 7h6M6 7l6-6 6 6-6 6zM18 7a6 6 0 0112 0 6 6 0 01-12 0zM24 1v12'/%3E%3C/svg%3E");
   --ironwork-corner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22' fill='none' stroke='%23ffffff' stroke-opacity='.42' stroke-width='1'%3E%3Cpath d='M1 21V1h20M1 11a10 10 0 0010-10M1 16A15 15 0 0016 1M6 1v5H1'/%3E%3C/svg%3E");
   color-scheme: dark;
+}
+
+/* 手機、平板（觸控或窄螢幕）與要求減少透明度的使用者：不做背景模糊，面板底色加深頂替 */
+@media (pointer: coarse), (max-width: 1100px), (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: none;
+    --panel: rgb(8 12 18 / 0.9);
+    --veil: rgb(5 8 12 / 0.84);
+  }
+
+  /* 阿嬤模組的暖色：整個畫面的混色模式（soft-light）要把城市每一格先畫到離屏再混，手機改成單純的半透明色罩 */
+  #stage::after {
+    mix-blend-mode: normal;
+    background: linear-gradient(180deg, rgb(255 176 80 / 0.1), rgb(255 120 60 / 0.06));
+  }
+}
+
+/* 第四輪記憶體：電腦預設畫質（沒有開「高畫質」，main.js 在 <html> 加 .lean）也照手機的做法。
+   面板後面的背景模糊蓋在一直重畫的城市上時，瀏覽器不能把 WebGL 畫面直接交給系統顯示，要先把整個畫面合成到離屏的緩衝再模糊，
+   繪圖行程因此多出好幾份全螢幕大小的緩衝：1920×1080 實測約 110–150 MB（tests/evidence/perf/r4-mem-layers.mjs）。
+   阿嬤模組的 soft-light 混色同理。 */
+:root.lean {
+  --glass: none;
+  --panel: rgb(8 12 18 / 0.9);
+  --veil: rgb(5 8 12 / 0.84);
+}
+
+:root.lean #stage::after {
+  mix-blend-mode: normal;
+  background: linear-gradient(180deg, rgb(255 176 80 / 0.1), rgb(255 120 60 / 0.06));
 }
 
 /* 譯版的字型：日文把日文字型排前面（漢字才不會用中文字形）；英文先用系統字，中文字型墊後 */
@@ -154,6 +196,15 @@ button:disabled {
   outline-offset: -2px;
 }
 
+/* 第六輪記憶體：引擎把 2D 疊圖層疊進 WebGL 畫面時（畫布上有 data-ring="gl"，見 js/engine/3d/render.js），
+   這圈細線改由引擎畫在那一層上（顏色讀 --city-ring），CSS 不畫。
+   CSS 的 outline 要畫在一張整個畫面大小的合成層上，那一層因此整片點陣化：1920×1080 實測繪圖行程多 50–60 MB
+   （tests/evidence/perf/r6-mem-*.json）。看起來相同：同樣 2px、同樣顏色、貼著畫面內緣。 */
+#city[data-ring="gl"]:focus-visible {
+  outline: none;
+  --city-ring: color-mix(in srgb, var(--accent) 65%, transparent);
+}
+
 .icon {
   inline-size: 1.25em;
   block-size: 1.25em;
@@ -196,6 +247,14 @@ button:disabled {
   inline-size: 100%;
   block-size: 100%;
   touch-action: none;
+}
+
+/* 第六輪記憶體：還沒上街（標題、選職能、序幕、開場影片）的時候，街景畫布被不透明的畫面整個蓋住，先不交給合成器
+   （game.js 進城市、播結局才設 data-world）。畫布顯示著的話，蓋在它上面的標題、立繪、序幕要另外合成成一張整個畫面大小的層，
+   點陣化的磚塊多一倍（1920×1080 標題畫面實測 73 → 30 MB），上街之後還要好幾秒才還，正好疊在上街的尖峰上
+   （tests/evidence/perf/r6-mem-*.json）。只用 visibility：畫布照常排版、WebGL 照常運作（貼圖預先上傳、第一幀照畫）。 */
+#stage:not([data-world]) #city {
+  visibility: hidden;
 }
 
 #scene,
@@ -293,13 +352,14 @@ html.grandma #stage::after {
 #boot-plate .boot-bar i {
   display: block;
   block-size: 100%;
-  inline-size: 0;
+  transform-origin: 0 50%;
+  scale: 0 1;
   background: var(--accent, #2fbf71);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   #boot-plate .boot-bar i {
-    transition: inline-size 0.35s ease-out;
+    transition: scale 0.35s ease-out;
   }
 }
 
@@ -321,7 +381,7 @@ html.grandma #stage::after {
   background: var(--panel);
   border: 1px solid var(--line-strong);
   letter-spacing: 0.3em;
-  backdrop-filter: blur(8px);
+  backdrop-filter: var(--glass);
   pointer-events: none;
 }
 
@@ -344,7 +404,7 @@ html.grandma #stage::after {
   letter-spacing: 0.06em;
   line-height: 1.25;
   text-decoration: none;
-  backdrop-filter: blur(6px);
+  backdrop-filter: var(--glass);
   transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 
@@ -383,8 +443,8 @@ html.grandma #stage::after {
 }
 
 .btn--danger:hover:not(:disabled) {
-  background: var(--red);
-  border-color: var(--red);
+  background: var(--red-solid);
+  border-color: var(--red-solid);
   color: #fff;
 }
 
@@ -404,7 +464,7 @@ html.grandma #stage::after {
 }
 
 .btn-note {
-  font-size: 0.82rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
   letter-spacing: 0.04em;
   opacity: 0.85;
@@ -449,7 +509,7 @@ kbd {
 }
 
 .lightbox--small {
-  font-size: 0.82rem;
+  font-size: var(--fs-xs);
 }
 
 /* 路名牌：綠底白字、白色內框，地點名稱與導航提示用它 */
@@ -480,7 +540,7 @@ kbd {
   background-color: rgb(9 13 19 / 0.86);
   background-image: var(--tex-terrazzo);
   background-size: var(--tex-terrazzo-size);
-  backdrop-filter: blur(10px);
+  backdrop-filter: var(--glass);
 }
 
 /* 角落的鐵窗花 */
@@ -532,7 +592,7 @@ kbd {
 }
 
 .ticket-kind {
-  font-size: 0.86rem;
+  font-size: var(--fs-sm);
   letter-spacing: 0.3em;
   color: var(--muted);
 }
@@ -572,7 +632,7 @@ kbd {
 }
 
 .ticket-field dt {
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   letter-spacing: 0.24em;
   color: var(--muted);
 }
@@ -704,12 +764,14 @@ kbd {
   background: rgb(255 255 255 / 0.16);
 }
 
+/* 長度用縮放表示：數值變化時的動畫只動合成層，不必重排版面 */
 .m-bar i {
   display: block;
   block-size: 100%;
-  inline-size: calc(var(--v, 0) * 1%);
+  transform-origin: 0 50%;
+  scale: calc(var(--v, 0) / 100) 1;
   background: var(--mc, var(--text));
-  transition: inline-size 0.5s ease-out;
+  transition: scale 0.5s ease-out;
 }
 
 .m-num {
@@ -767,8 +829,9 @@ kbd {
   background: var(--panel);
   border: 1px solid var(--line-strong);
   border-inline-start: 2px solid var(--accent);
-  backdrop-filter: blur(8px);
+  backdrop-filter: var(--glass);
   font-weight: 600;
+  contain: layout style;
 }
 
 .toast--bad {
@@ -802,7 +865,7 @@ kbd {
   border: 2px solid var(--red);
   outline: 1px solid var(--red);
   outline-offset: 3px;
-  color: var(--red);
+  color: #ea4a38; /* 朱紅印泥：字比框線亮一點點，小字（英文印章）對比才夠 4.5:1 */
   background: rgb(229 64 47 / 0.1);
   font-size: 1.9rem;
   font-weight: 700;
@@ -868,10 +931,35 @@ kbd {
   background: linear-gradient(180deg, transparent, rgb(3 5 8 / 0.9) 62%);
 }
 
-/* 譯版的印章：英文橫寫、小一號、全大寫；日文直寫但三個字也要放得進框 */
+/* 橫放手機：畫面只有三、四百像素高，小卡改成寬扁的一條，不會伸到畫面外或蓋到下面的地圖標註 */
+@media (max-height: 480px) {
+  .toast--place {
+    inline-size: min(100%, 19rem);
+    aspect-ratio: 4 / 1;
+  }
+
+  .toast--place > p {
+    grid-auto-flow: column;
+    justify-content: start;
+    align-items: center;
+    gap: 0.6rem;
+    padding-block: 0.5rem;
+  }
+}
+
+/* 減少動態效果：沒包在 no-preference 裡的轉場也一併關掉 */
+@media (prefers-reduced-motion: reduce) {
+  .m-bar i,
+  .art img,
+  #stage::after {
+    transition: none;
+  }
+}
+
+/* 譯版的印章：英文橫寫、小一號、全大寫；日文直寫但三個字也要放得進框。縮小的印章上字也不小於 12px */
 :root:lang(en) .stamp span {
   writing-mode: horizontal-tb;
-  font-size: 0.44em;
+  font-size: max(0.44em, 12px);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -922,10 +1010,254 @@ kbd {
   display: list-item;
 }
 
+/* ── 錯誤卡：不擋遊戲的一張卡（popover，疊在最上層），三個按鈕。
+   放在最先載入的這一份：啟動到一半出錯時，其他樣式檔可能還沒到 ── */
+.oops {
+  position: fixed;
+  inset: max(var(--top), 12vh) auto auto 50%;
+  translate: -50% 0;
+  margin: 0;
+  inline-size: min(31rem, calc(100vw - 2 * var(--edge)));
+  padding: 1rem 1.1rem 1.1rem;
+  border: 1px solid var(--line-strong);
+  border-inline-start: 4px solid var(--red);
+  border-radius: 3px;
+  background: var(--panel-solid);
+  color: var(--text);
+  font-family: var(--font);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.6);
+}
+
+.oops h2 {
+  margin: 0 0 0.3rem;
+  font-size: 1.25rem;
+}
+
+.oops p {
+  margin: 0 0 0.9rem;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.oops-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.oops-actions .btn {
+  flex: 1 1 auto;
+}
+
+/* ── 下方提示列：永遠在底部置中，左段是要做什麼（一塊小路名牌）、右段是能按什麼 ── */
+
+#stage {
+  --hint-h: 2.5rem;
+  --actions-b: env(safe-area-inset-bottom);
+}
+
+#stage[data-hint="off"] {
+  --hint-h: 0rem;
+}
+
+#hint {
+  position: absolute;
+  z-index: 7;
+  inset-block-end: var(--bottom);
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem 0.8rem;
+  inline-size: max-content;
+  max-inline-size: calc(100% - 2 * var(--edge));
+  min-block-size: var(--hint-h);
+  margin: 0;
+  padding: 0.25rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--panel);
+  backdrop-filter: var(--glass);
+  font-size: 1rem;
+  line-height: 1.35;
+  color: var(--muted);
+  text-align: center;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+}
+
+#hint-task {
+  padding: 0.05em 0.6em;
+  border-radius: 3px;
+  background: var(--post);
+  color: #fff;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.85);
+}
+
+#hint-keys,
+.hint-part {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem 0.35rem;
+}
+
+#hint-keys {
+  gap: 0.15rem 0.55rem;
+}
+
+.hint-sep {
+  opacity: 0.6;
+}
+
+/* 城市畫面（含空拍）：左下與右下兩個角落是地圖資料來源的標註，提示列只待在中間 */
+#stage[data-phase="play"]:not([data-scene]) #hint {
+  max-inline-size: calc(100% - 2 * var(--attr-w) - 1rem);
+}
+
+/* 觸控時下方兩角還有引擎的搖桿與按鈕，再讓寬一點 */
+#stage[data-phase="play"][data-input="touch"]:not([data-scene]) #hint {
+  max-inline-size: calc(100% - max(24rem, 2 * var(--attr-w) + 1rem));
+}
+
+/* 中間放不下時（視窗不夠寬），整列往上移到標註之上；觸控再移到搖桿之上 */
+@media (max-width: 1100px) {
+  #stage[data-phase="play"]:not([data-scene]) #hint {
+    inset-block-end: calc(var(--bottom) + var(--attr-h));
+    max-inline-size: calc(100% - 2 * var(--edge));
+  }
+
+  #stage[data-phase="play"][data-input="touch"]:not([data-scene]) #hint {
+    inset-block-end: calc(var(--bottom) + max(7.4rem, 126px));
+    max-inline-size: calc(100% - 2 * var(--edge));
+  }
+}
+
+/* 劇照期間提示列落在下方黑邊裡，不擋字幕 */
+#stage[data-scene="on"] #hint {
+  inset-block-end: calc(env(safe-area-inset-bottom) + (var(--bar) - var(--hint-h)) / 2);
+  max-inline-size: calc(100% - 36rem);
+  border-color: transparent;
+  background: none;
+  backdrop-filter: none;
+}
+
+/* 窄螢幕：黑邊加高成兩列，上列放按鈕、下列放提示（提示可能排成兩行） */
+@media (max-width: 1100px) {
+  #stage {
+    --bar-b: calc(var(--bar) + var(--hint-h) + env(safe-area-inset-bottom));
+    --actions-b: calc(var(--hint-h) + env(safe-area-inset-bottom));
+  }
+
+  #stage[data-scene="on"] #hint {
+    inset-block-end: env(safe-area-inset-bottom);
+    max-inline-size: calc(100% - 2 * var(--edge));
+  }
+}
+
+/* 直向手機：提示常常要排成兩行，先把高度留好；標題與結局的提示只有一行 */
+@media (max-width: 620px) {
+  #stage:not([data-hint="off"]) {
+    --hint-h: 4.4rem;
+  }
+
+  #stage:is([data-phase="title"], [data-phase="ending"]):not([data-hint="off"]) {
+    --hint-h: 2.5rem;
+  }
+}
+
+/* 只有一則臨時提醒（例如「點一下開啟聲音」）、沒有按鍵提示：底部沒有留那一列。
+   劇照期間浮在上方黑邊裡（讓開右上角的選單鈕），不壓到下面的按鈕與字幕 */
+#stage[data-scene="on"] #hint.is-note-only {
+  inset-block: calc(env(safe-area-inset-top) + 0.3rem) auto;
+  max-inline-size: calc(100% - 2 * (var(--edge) + var(--tap) + 0.6rem));
+  min-block-size: 0;
+}
+
+/* 觸控的標題、年度選擇與結局：按鈕就在畫面上，點任何一顆聲音就開了，不另外浮一則提醒蓋住按鈕 */
+#stage[data-input="touch"]:is([data-phase="title"], [data-phase="ending"]) #hint.is-note-only {
+  display: none;
+}
+
+.hint-note {
+  padding: 0.05em 0.6em;
+  border-radius: 3px;
+  background: var(--red-solid);
+  color: #fff;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.hint-note[hidden] {
+  display: none;
+}
+
+/* 譯版的直向手機：鍵名與提示字比中文長，提示列收緊間距，免得排成三行 */
+@media (max-width: 620px) {
+  :root:is(:lang(en), :lang(ja)) #hint {
+    column-gap: 0.45rem;
+    padding-inline: 0.45rem;
+  }
+
+  :root:is(:lang(en), :lang(ja)) #hint-keys,
+  :root:is(:lang(en), :lang(ja)) .hint-part {
+    column-gap: 0.25rem;
+  }
+}
+
+/* 矮螢幕（手機橫向）：提示列收窄一點，把高度還給畫面 */
+@media (max-height: 480px) {
+  #stage:not([data-hint="off"]) {
+    --hint-h: 2.3rem;
+  }
+}
+
 /* 手機直向換成 9:16 直式版時，圖本身已是直式構圖，不再依橫式圖的重點偏移 */
 @media (orientation: portrait) and (max-width: 900px) {
   .art[data-portrait] img,
   .scene-art[data-portrait] img {
     object-position: 50% 35%;
+  }
+}
+
+/* ── 可以捲動的畫面（抉擇、問答、單據、結局）──
+   內容比畫面高時（阿嬤模組字放大、英日文句子長、小手機）整層可以捲。dom.js 的 scrollCue 把還有內容的那一邊
+   標在 data-more 上（up、down），這裡把那一邊的邊緣淡出：看得出還能往哪邊捲，字也不會硬生生切掉半行。
+   放得下的畫面不標，也就不多這一層遮罩。 */
+[data-more] {
+  --cue: 1.6rem;
+  --cue-up: 0px;
+  --cue-down: 0px;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 var(--cue-up), #000 calc(100% - var(--cue-down)), transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 var(--cue-up), #000 calc(100% - var(--cue-down)), transparent);
+}
+
+[data-more~="up"] {
+  --cue-up: var(--cue);
+}
+
+[data-more~="down"] {
+  --cue-down: var(--cue);
+}
+
+/* 降肝的小卡在手機上（真引擎下量到）：直向手機一張 16:9 的卡有一百九十幾像素高，任務牌折成兩三行時
+   會往下蓋到搖桿與按鈕。手機上一律是扁的一條：插畫當底，路名牌與那一句話疊在上面，高度只有兩三行字 */
+@media (max-width: 760px), (max-height: 480px) {
+  .toast--place {
+    inline-size: min(100%, 21rem);
+    aspect-ratio: auto;
+  }
+
+  .toast--place > p {
+    gap: 0.2rem 0.6rem;
+    padding: 0.4rem 0.7rem 0.45rem;
+    background: linear-gradient(90deg, rgb(3 5 8 / 0.9), rgb(3 5 8 / 0.5));
+    line-height: 1.3;
   }
 }

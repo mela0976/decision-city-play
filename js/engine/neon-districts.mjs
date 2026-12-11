@@ -1,5 +1,5 @@
 // The arcade and two shopping streets are designated OSM corridors (world coordinates).
-import {byId,civicWalkway,metersPerUnit as unit,nearestOnRoad,roads,toWorld} from './world.mjs?v=3501bbea';
+import {byId,civicWalkway,metersPerUnit as unit,nearestOnRoad,roads,toWorld} from './world.mjs?v=13a65466';
 
 const west=toWorld(25.041,121.5638).x,east=toWorld(25.041,121.5705).x;
 const entrance=byId.get('night_market');
@@ -15,7 +15,7 @@ for(const road of roads){
   const reach=w/2+(market?35:39)/unit;
   for(let ix=Math.floor((Math.min(ax,bx)-reach)/cell);ix<=Math.floor((Math.max(ax,bx)+reach)/cell);ix++)
     for(let iy=Math.floor((Math.min(ay,by)-reach)/cell);iy<=Math.floor((Math.max(ay,by)+reach)/cell);iy++){
-      const key=ix+','+iy;
+      const key=ix*65536+iy; // R2 boot：數字鍵（原本每次查詢都要串一個字串）
       if(!grid.has(key))grid.set(key,[]);
       grid.get(key).push({road,reach,district:market?'market':'zhongxiao'});
     }
@@ -27,7 +27,7 @@ export function mallPromenade(x,y){
 
 export function commercialDistrict(x,y){
   if(mallPromenade(x,y))return 'department';
-  const candidates=grid.get(Math.floor(x/cell)+','+Math.floor(y/cell));
+  const candidates=grid.get(Math.floor(x/cell)*65536+Math.floor(y/cell));
   return candidates?.find(({road,reach})=>nearestOnRoad(x,y,road).d<=reach)?.district;
 }
 

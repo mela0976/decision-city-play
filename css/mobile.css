@@ -42,6 +42,7 @@ html {
 /* 手指玩的時候，程式把焦點交回街景不需要整圈綠框 */
 #stage[data-input="touch"] #city:focus-visible {
   outline: none;
+  --city-ring: none; /* 引擎畫的那圈也不畫（見 base.css） */
 }
 
 /* 電台鈕：寬螢幕只有綠點與台名，圖示留給窄螢幕 */
@@ -123,6 +124,23 @@ html {
   }
 }
 
+/* 手機與平板的數值是「名稱在上、數字在下」：數值變化（+3、−5）留在自己那一格裡，接在數字右邊；
+   不再往下掉、蓋住底下任務牌的字 */
+@media (max-width: 1100px) {
+  .hud-meters li {
+    min-inline-size: 0;
+  }
+
+  .hud-meters .m-delta {
+    inset-block: auto 0.3rem;
+    margin: 0;
+    padding: 0 0.15rem;
+    border: 0;
+    font-size: var(--fs-xs);
+    line-height: 1.15;
+  }
+}
+
 /* ── 窄螢幕（直向手機）：HUD 收成三列 ──
    第一列：立繪＋時鐘、電台、選單（都只留圖示），最右是小地圖（跨兩列）；第二列：四項數值；
    第三列：任務路名牌橫跨整個寬度，自動前往在牌子右邊。 */
@@ -196,7 +214,7 @@ html {
     inline-size: calc(var(--tap) + 2px);
     block-size: calc(var(--tap) + 2px);
     background: var(--panel);
-    backdrop-filter: blur(10px);
+    backdrop-filter: var(--glass);
   }
 
   .hud-map {
@@ -205,8 +223,10 @@ html {
     inline-size: clamp(84px, 22vmin, 100px);
   }
 
+  /* 每欄先照自己的名稱寬度排，剩下的寬度再平分：英文的「Client Trust」不會壓到隔壁的「Burnout」 */
   .hud-meters {
     grid-area: 2 / 1 / auto / span 3;
+    grid-template-columns: repeat(4, auto);
     padding: 0.2rem 0.55rem 0.3rem;
   }
 
@@ -225,17 +245,16 @@ html {
     padding-block: 0.2rem;
   }
 
-  .hud-task:has(.hud-timer:not([hidden])) {
+  .hud-task.has-timer {
     grid-template-columns: minmax(0, 1fr) auto auto;
   }
 
+  /* 任務名與地點放不下就折行，牌子跟著長高（英文任務名常要兩行）；不用省略號，免得目的地被截掉 */
   #hud-task-title,
   #hud-task-hint {
     grid-column: 1;
     min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
     line-height: 1.3;
   }
 
@@ -346,11 +365,10 @@ html {
   }
 }
 
-/* 抽屜開著時，底下那條提示列講的是被蓋住的畫面，先收起來 */
-@media (max-width: 620px) {
-  body:has(dialog.sheet[open]) #stage[data-input="touch"] #hint {
-    visibility: hidden;
-  }
+/* 面板開著時，底下那條提示列講的是被蓋住的畫面（「空白鍵 和某某說話」這時按了沒用），先收起來。
+   手機的抽屜、桌機的面板都一樣；桌機的面板下緣本來還會壓到它一點 */
+body[data-sheet] #hint {
+  visibility: hidden;
 }
 
 /* ── 橫放手機：高度只有三、四百像素 ── */
@@ -437,11 +455,159 @@ html {
     grid-area: 2 / 1 / auto / span 4;
   }
 
-  .inspire-chip {
+  .inspire-chip,
+  .coach {
     grid-area: 3 / 1 / auto / span 5;
   }
 
   #stage[data-phase="play"]:not([data-scene]):has(#hud-inspire:not([hidden])) #toasts {
     inset-block-start: max(calc(var(--top) + 10.6rem), calc(var(--hud-bottom, 0px) + 0.5rem));
+  }
+}
+
+/* ── 平板與橫放手機（761–1100px）的 HUD ──
+   職稱看立繪就知道，省掉之後第一列放得下電台鈕（英日文也一樣），不必把它掉到任務牌底下；
+   數值每欄至少和自己的名稱一樣寬（英文的 Client Trust 不壓到 Burnout）；
+   任務牌和直向手機同一種排法：任務名與地點各一行，倒數與自動前往鈕靠右 */
+@media (max-width: 1100px) and (min-width: 761px) {
+  #hud-role {
+    display: none;
+  }
+
+  :root:is(:lang(en), :lang(ja)) .hud-radio {
+    grid-area: 1 / 3;
+  }
+
+  .hud-meters {
+    grid-template-columns: repeat(4, auto);
+  }
+
+  .hud-task {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 0.6rem;
+  }
+
+  .hud-task.has-timer {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  #hud-task-title,
+  #hud-task-hint {
+    grid-column: 1;
+    min-inline-size: 0;
+    line-height: 1.3;
+  }
+
+  .hud-timer {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .hud-autoride {
+    grid-column: -2 / -1;
+    grid-row: 1 / span 2;
+  }
+}
+
+/* 阿嬤模組字放大 1.14 倍：直向手機第一列的時鐘收一點，才不會擠到旁邊的電台鈕 */
+@media (max-width: 760px) {
+  html.grandma .hud-who {
+    padding-inline: 0.4rem 0.45rem;
+  }
+
+  html.grandma #hud-clock {
+    font-size: 1.12rem;
+  }
+}
+
+/* ── 橫放手機（寬 761px 以上、高 480px 以下）的 HUD 第一列要放五樣東西 ──
+   選單鈕只留三條線的圖示（和直向手機一樣，字留給讀屏）；靈感數不折行；任務牌右邊讓一點給靈感數 */
+@media (max-height: 480px) and (min-width: 761px) {
+  .menu-icon {
+    display: block;
+    inline-size: 1.45rem;
+    block-size: 1.45rem;
+  }
+
+  .menu-name {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  #hud-menu {
+    padding: 0;
+    inline-size: calc(var(--tap) + 2px);
+    block-size: calc(var(--tap) + 2px);
+  }
+
+  .inspire-chip {
+    inline-size: max-content;
+    white-space: nowrap;
+  }
+
+  .hud-task {
+    max-inline-size: calc(100% - 6.5rem);
+  }
+}
+
+/* 直向手機：作答之後背景說明讓給解說（題目留著對照答案），解說不必捲就看得到 */
+@media (max-width: 620px) {
+  .quiz.is-answered .quiz-context {
+    display: none;
+  }
+}
+
+/* 橫放手機：四個選項（阿嬤模組多一個）排成兩列兩欄，四欄並排每個只有一百多像素寬、會高過畫面 */
+@media (max-height: 480px) and (orientation: landscape) {
+  .choice-options:has(> :nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 英日文的成績單：支線統計那一行比較長，放不下就折行（中文照舊排成一行） */
+@media (max-width: 620px), (max-height: 480px) {
+  :root:is(:lang(en), :lang(ja)) .report-side {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+}
+
+/* 手機的任務牌有倒數時（限時前往）：倒數與自動前往鈕並排佔掉一大半寬度，任務名與那一句「去哪裡做什麼」
+   被擠成四五行，牌子高到把底下的提示訊息推進搖桿。改成兩列：第一列任務名、倒數靠右；
+   第二列那一句話、自動前往鈕靠右——兩段字各自多出一個按鈕的寬度。橫放手機高度更緊，同一種排法 */
+@media (max-width: 760px), (max-height: 480px) {
+  .hud-task.has-timer #hud-task-title {
+    grid-column: 1 / span 2;
+  }
+
+  .hud-task.has-timer .hud-timer {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .hud-task.has-timer #hud-task-hint {
+    grid-row: 2;
+    align-self: center;
+  }
+
+  .hud-task.has-timer .hud-autoride {
+    grid-column: 2 / span 2;
+    grid-row: 2;
+  }
+}
+
+/* 橫放手機街上的提示訊息（真引擎下量到）：一行五百像素寬，兩端會伸到搖桿與右邊那排按鈕上面。
+   左右各讓出搖桿與按鈕那一欄（算法同教學清單），放不下就折行 */
+@media (max-height: 480px) {
+  #stage[data-phase="play"][data-input="touch"]:not([data-scene]) #toasts {
+    --stick: clamp(29px, 8.7vmin, 42px);
+    inset-inline: calc(var(--edge) + var(--stick) + 77px) calc(var(--edge) + 2.45 * var(--stick) + 57px);
   }
 }

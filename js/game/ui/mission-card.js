@@ -1,9 +1,9 @@
 // 任務卡與過關結算：疊在過場劇照上的兩張單據（票券的欄位、打孔、騎縫線、等寬數字）。
 // 過關時蓋上朱紅印章。年份是一塊壓克力燈箱招牌。
 
-import { h, interaction, formatDelta } from '../dom.js?v=3501bbea';
-import { T, METER_IDS, METER_NAMES } from '../strings.js?v=3501bbea';
-import { chapterCite } from './cite.js?v=3501bbea';
+import { h, interaction, formatDelta, releaseArt, scrollCue } from '../dom.js?v=13a65466';
+import { T, METER_IDS, METER_NAMES } from '../strings.js?v=13a65466';
+import { chapterCite } from './cite.js?v=13a65466';
 
 const field = (label, value, className = '') => (value ? h('div', { class: `ticket-field ${className}`.trim() }, h('dt', { text: label }), h('dd', { text: value })) : null);
 
@@ -33,6 +33,7 @@ export function showMissionCard({ layer, mission, place, giver, signal, sfx, kin
     );
     const wrap = h('div', { class: 'chapter chapter--card' }, card, h('div', { class: 'cine-actions' }, accept));
     layer.replaceChildren(wrap);
+    scrollCue(wrap);
     accept.focus({ preventScroll: true });
     return () => wrap.remove();
   });
@@ -82,9 +83,13 @@ export function showMissionClear({ layer, assets, mission, place, before, after,
     );
     const wrap = h('div', { class: 'chapter chapter--clear' }, card, h('div', { class: 'cine-actions' }, back));
     layer.replaceChildren(wrap);
+    scrollCue(wrap);
     sfx?.play('clear');
     back.focus({ preventScroll: true });
-    return () => wrap.remove();
+    return () => {
+      wrap.remove();
+      releaseArt(assets, wrap);
+    };
   });
 }
 
@@ -117,6 +122,7 @@ export function showChapterCard({ layer, side, card, chapters, deltas, capped, s
     );
     const wrap = h('div', { class: 'chapter chapter--clear' }, paper, h('div', { class: 'cine-actions' }, back));
     layer.replaceChildren(wrap);
+    scrollCue(wrap);
     sfx?.play('clear');
     back.focus({ preventScroll: true });
     return () => wrap.remove();

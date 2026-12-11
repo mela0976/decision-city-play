@@ -1,4 +1,4 @@
-import { byId, civicWalkway, height, locations, river, roads, water, width } from './world.mjs?v=3501bbea';
+import { byId, civicWalkway, height, locations, river, roads, water, width } from './world.mjs?v=13a65466';
 
 const ink='#242b30';
 const paper='#fff2cd';
@@ -57,14 +57,18 @@ function arrow(ctx,x,y,angle,color) {
   polygon(ctx,[[13,0],[-8,-8],[-4,0],[-8,8]],color);
   ctx.restore();
 }
-export function surface(canvas,ctx) {
+// cap：畫布解析度相對於 CSS 像素的上限（預設 2）。全螢幕的疊圖層在手機級用 1.5（render.js 傳入）：
+// 這張畫布每幀重畫，瀏覽器為它留五六份交換用的畫面，390×844 的手機 2 倍時每份 5.3 MB、1.5 倍 3 MB。
+// target：真正要調整解析度的畫布（預設就是 canvas）。第四輪記憶體：疊圖層改畫在不放進頁面的畫布、再合成進 WebGL 畫面時，
+// 量的是頁面上那張（CSS 尺寸），調的是不在頁面上的那張（render.js）。
+export function surface(canvas,ctx,cap=2,target=canvas) {
   const rect=canvas.getBoundingClientRect();
   const w=Math.round(rect.width),h=Math.round(rect.height);
   if (!w || !h) return null;
-  const dpr=Math.min(2,window.devicePixelRatio||1);
+  const dpr=Math.min(cap,window.devicePixelRatio||1);
   const bw=Math.round(w*dpr),bh=Math.round(h*dpr);
-  if (canvas.width!==bw) canvas.width=bw;
-  if (canvas.height!==bh) canvas.height=bh;
+  if (target.width!==bw) target.width=bw;
+  if (target.height!==bh) target.height=bh;
   ctx.setTransform(bw/w,0,0,bh/h,0,0);
   return {w,h};
 }
@@ -161,5 +165,5 @@ export function touchControls(w,h,[,right=0,bottom=0,left=0]=[],extra=0) {
   const carRadius=22,carY=Math.min(flightY,y-radius*.90-4-carRadius-1); // A26 include the action button's hit padding.
   return {x:left+radius+20,y,radius,carRadius,carY,
     auto:w-right-radius*2.45-30,interact:w-right-radius*.90-15,
-    flightY,small:radius*.55,big:radius*.90};
+    flightY,small:Math.max(18.5,radius*.55),big:radius*.90}; // 小鈕的點按半徑是 small+4：窄手機（短邊不到 364px）也有 45px，不小於 44px 的觸控目標下限
 }

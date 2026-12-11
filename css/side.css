@@ -30,17 +30,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 0.5rem 0.8rem;
 }
 
 .pick-head h2 {
   font-size: 1.15rem;
-}
-
-.pick-count {
-  flex: 1;
-  color: var(--muted);
-  letter-spacing: 0.1em;
 }
 
 .pick-list {
@@ -78,7 +73,7 @@
 
 .pick-text small {
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   letter-spacing: 0.2em;
 }
 
@@ -93,7 +88,7 @@
 
 .pick-text span {
   color: var(--muted);
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
 }
 
 /* ── 任務卡與章節卡上的書中章節 ── */
@@ -111,7 +106,7 @@
 .chapter-by {
   display: inline-block;
   margin-inline-start: 0.6em;
-  font-size: 0.82em;
+  font-size: max(0.9em, var(--fs-sm));
   letter-spacing: 0.02em;
   opacity: 0.8;
 }
@@ -119,7 +114,7 @@
 /* 直向手機：章節名加署名最多六行，字收小一點，任務單與章節卡才放得進一個畫面 */
 @media (max-width: 620px) {
   .ticket-chapters {
-    font-size: 0.85rem;
+    font-size: var(--fs-sm);
     line-height: 1.35;
   }
 }
@@ -252,7 +247,7 @@
 .side-rows {
   display: grid;
   margin: 0;
-  padding: 0 0.8rem 0.4rem;
+  padding: 0 0.4rem 0.4rem;
   list-style: none;
 }
 
@@ -261,8 +256,16 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.6rem;
-  padding-block: 0.6rem;
+  padding: 0.6rem 0.4rem;
   border-block-start: 1px dashed var(--line);
+}
+
+/* 長清單：還沒捲到的列先不排版、不繪製。支線一年最多 29 件：前幾列一打開就看得到，照常畫；
+   後面的給一個依內容估的高度（標題一行＋地點與委託人一行＋書中章節兩行），捲到附近才算真正的高度。
+   不支援 content-visibility 的瀏覽器照舊全部畫。左右的留白放在列自己身上，按鈕的焦點框才不會被裁掉 */
+.side-row:nth-child(n + 7) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto calc(1.2rem + 1.05rem * 1.55 + var(--fs-sm) * 1.45 * 3);
 }
 
 .side-main {
@@ -278,7 +281,7 @@
 .side-meta,
 .side-chapter {
   color: var(--muted);
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
   line-height: 1.45;
 }
 
@@ -292,7 +295,7 @@
   padding: 0.05em 0.6em;
   border: 1px solid var(--line-strong);
   border-radius: 2px;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   letter-spacing: 0.12em;
   white-space: nowrap;
 }
@@ -371,7 +374,17 @@
 }
 
 .appendix-card .side-chapter {
-  color: rgb(0 0 0 / 0.55);
+  color: rgb(0 0 0 / 0.72);
+}
+
+.appendix-card .chapter-by {
+  opacity: 1;
+}
+
+/* 附錄最多 89 張卡：同上，後面的卡捲到附近才畫 */
+.appendix-card:nth-child(n + 7) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto calc(1.6rem + 1.05rem * 1.55 + 1rem * 1.5 * 3 + var(--fs-sm) * 1.45 * 2);
 }
 
 /* ── 成績單上的支線統計 ── */
@@ -381,7 +394,7 @@
   align-items: baseline;
   gap: 0.2rem 0.6rem;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   letter-spacing: 0.1em;
 }
 
@@ -443,6 +456,18 @@
   content: "✦ " counter(inspire);
   color: var(--neon);
   font-family: var(--mono);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   padding-block-start: 0.15rem;
+}
+
+/* 這裡有幾件事的清單：滑鼠移上去、鍵盤移到時亮起來 */
+.pick-item:hover,
+.pick-item:focus-visible {
+  border-color: var(--accent);
+  background: rgb(255 255 255 / 0.1);
+}
+
+/* 支線清單的年份列可以點開、收合：滑鼠移上去亮一點 */
+.side-year > summary:hover {
+  background: rgb(255 255 255 / 0.08);
 }

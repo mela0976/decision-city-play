@@ -1,9 +1,11 @@
-import {subtractConvex,subtractRectangle} from './paving-geometry.mjs?v=3501bbea';
-import {wuxingArcades} from './wuxing-arcades.mjs?v=3501bbea'; // A24
+import {convexLeavesWhole,subtractConvex,subtractRectangle} from './paving-geometry.mjs?v=13a65466';
+import {wuxingArcades} from './wuxing-arcades.mjs?v=13a65466'; // A24
 // All geometry here is in metres (x east, z south). World queries take simulation units.
-import {buildings, inWuxing, inBuilding, metersPerUnit as unit, oldStreetDistrict, roadAt, roadNodes, roads, toGeo, worldContact} from './world.mjs?v=3501bbea';
-import {urbanInfill} from './infill.mjs?v=3501bbea';
-import {crosswalkEnds} from './crosswalks.mjs?v=3501bbea';
+import {buildings, inWuxing, inBuilding, metersPerUnit as unit, oldStreetDistrict, roadAt, roadNodes, roads, toGeo, worldContact, worldSignature} from './world.mjs?v=13a65466';
+import {urbanInfill} from './infill.mjs?v=13a65466';
+import {crosswalkEnds} from './crosswalks.mjs?v=13a65466';
+import {bakedSection,bitAt,breathe,decisions,signature,unpackBits} from './data/baked.mjs?v=13a65466'; // R2 boot
+await breathe(); // R2 boot：模組頂層的長計算之間把主執行緒讓出去（見 data/baked.mjs）
 
 const cells = new Map(), asphalt = new Map();
 export const fillets=[]; // A25 rounded kerb corners
@@ -30,7 +32,10 @@ const across=(s,x,z)=>(x-s.x)*s.nx+(z-s.z)*s.nz;
 export function pavingPoint(s,t,d) {
   return {x:s.x+s.dx*t+s.nx*(d-s.depth/2), z:s.z+s.dz*t+s.nz*(d-s.depth/2)};
 }
+// R2 boot：這塊鋪面有沒有算過圓角切割（見 cutSlab）。用 Symbol 當鍵：不出現在 Object.keys、JSON 與場景比對裡。
+const CUT=Symbol('cut'),INDEX=Symbol('index');
 function add(s) {
+  s[CUT]=false;
   paving.push(s);
   // Largest ground vehicle is a 10.8 m bus. Padding keeps each footprint query in one cell.
   register(cells,s,6);
@@ -38,9 +43,11 @@ function add(s) {
 
 // Interval along the proposed slab that intersects a carriageway. Project the
 // moving cross-section on both road axes and its own side normal (separating axes).
+// R2 boot：三條分離軸原本每次呼叫都建一個陣列的陣列來走訪（全城呼叫數十萬次）；改成依序取軸，運算式不變。
 function roadInterval(s,r) {
   let start=-s.half,end=s.half;
-  for(const [ux,uz] of [[r.dx,r.dz],[r.nx,r.nz],[s.dx,s.dz]]) {
+  for(let axis=0;axis<3;axis++) {
+    const ux=axis===0?r.dx:axis===1?r.nx:s.dx,uz=axis===0?r.dz:axis===1?r.nz:s.dz;
     const reach=Math.abs(r.dx*ux+r.dz*uz)*r.half+Math.abs(r.nx*ux+r.nz*uz)*r.depth/2+
       Math.abs(s.nx*ux+s.nz*uz)*s.depth/2;
     const origin=(s.x-r.x)*ux+(s.z-r.z)*uz, rate=s.dx*ux+s.dz*uz;
@@ -78,6 +85,7 @@ for(const [ax,ay,bx,by,w,edge] of roads){
   const r={x:(ax+bx)*unit/2,z:(ay+by)*unit/2,dx,dz,nx:-dz,nz:dx,half:edge.d*unit/2,depth:w*unit,edge};
   ways.push(r);register(asphalt,r,12);
 }
+await breathe();
 for(const r of ways){
   const {edge}=r,kind=edge.way.kind;
   const arterial=['primary','secondary','tertiary'].includes(kind);
@@ -100,23 +108,36 @@ for(const [ax,ay,bx,by,w,edge] of roads){
   if(edge.way.kind!=='pedestrian'||edge.way.layer!==0||edge.d<1e-6)continue;
   const dx=(bx-ax)/edge.d,dz=(by-ay)/edge.d;
   addClipped({x:(ax+bx)*unit/2,z:(ay+by)*unit/2,dx,dz,nx:-dz,nz:dx,half:edge.d*unit/2,depth:w*unit,kind:'footway',rise:0},
-    null,f=>{footways.push(f);register(footCells,f,6);});
+    null,f=>{f[CUT]=false;footways.push(f);register(footCells,f,6);});
 }
 
+// R2 boot：每一面牆往外找「幾公尺會碰到車道」（最多試 40 步），全城五萬多面牆。
+// 烘焙資料記的是「有沒有」與「第幾步」（步長 0.25 公尺，累加的值與 步數×0.25 逐位元相同）。
+const facadeDecide=decisions('facades',worldSignature);
 function facade(ax,az,bx,bz,nx,nz,maxDepth){
   const length=Math.hypot(bx-ax,bz-az);
   if(length<1)return;
   const x=(ax+bx)/2,z=(az+bz)/2;
-  if(!roadAt(x/unit,z/unit,-72))return;
-  for(let d=.25;d<=maxDepth;d+=.25){
-    if(!roadAt((x+nx*d)/unit,(z+nz*d)/unit))continue;
-    const depth=Math.max(.2,d-.15);
-    // Orient the slab from its street-facing lip towards the facade.
-    addClipped({x:x+nx*depth/2,z:z+nz*depth/2,dx:(bx-ax)/length,dz:(bz-az)/length,
-      nx:-nx,nz:-nz,half:length/2,depth,kind:'arcade',rise:.12});
-    break;
+  let step=0;
+  if(facadeDecide.replay){
+    if(facadeDecide.take())step=facadeDecide.takeByte();
+  }else{
+    if(roadAt(x/unit,z/unit,-72)){
+      let k=1;
+      for(let d=.25;d<=maxDepth;d+=.25,k++){
+        if(!roadAt((x+nx*d)/unit,(z+nz*d)/unit))continue;
+        step=k;break;
+      }
+    }
+    if(facadeDecide.put(step>0))facadeDecide.putByte(step);
   }
+  if(!step)return;
+  const d=step*.25,depth=Math.max(.2,d-.15);
+  // Orient the slab from its street-facing lip towards the facade.
+  addClipped({x:x+nx*depth/2,z:z+nz*depth/2,dx:(bx-ax)/length,dz:(bz-az)/length,
+    nx:-nx,nz:-nz,half:length/2,depth,kind:'arcade',rise:.12});
 }
+await breathe();
 for(const b of buildings){
   if(b.modern||b.shape||inWuxing(b.x+b.w/2,b.y+b.h/2))continue;
   const points=b.polygon;
@@ -129,13 +150,18 @@ for(const b of buildings){
     facade(a.x*unit,a.y*unit,c.x*unit,c.y*unit,(c.y-a.y)*winding/length,(a.x-c.x)*winding/length,10);
   }
 }
-for(const p of urbanInfill()){
+await breathe();
+const infillParcels=urbanInfill();
+await breathe();
+for(const p of infillParcels){
   if(!p.street||p.civic||!p.housing||inWuxing(p.x/unit,p.z/unit))continue;
   const dx=Math.cos(p.heading),dz=Math.sin(p.heading),nx=-dz*p.streetSide,nz=dx*p.streetSide;
   const x=p.x+nx*p.depth/2,z=p.z+nz*p.depth/2;
   facade(x-dx*p.width/2,z-dz*p.width/2,x+dx*p.width/2,z+dz*p.width/2,nx,nz,4.25);
 }
 
+facadeDecide.end();
+await breathe();
 for(const {cx,cz,dx,dz,nx,nz,span,depth} of wuxingArcades()){
   addClipped({x:cx+nx*depth/2,z:cz+nz*depth/2,dx,dz,nx:-nx,nz:-nz,half:span/2,depth,
     kind:'arcade',rise:.12});
@@ -179,7 +205,9 @@ function buildRamps(crosswalks){
   }
   return results;
 }
+await breathe();
 export const rampEnds=buildRamps(crosswalkEnds());
+await breathe();
 // A25 round every kerb corner between two consecutive streets with a circular fillet
 // (1.5–3 m, wider streets get the larger radius). The fan of triangles between the sharp
 // corner and the arc is subtracted from each slab it touches; rendering, collision and
@@ -195,6 +223,29 @@ const inTriangle=(x,z,[a,b,c])=>{
   return !((d1<0||d2<0||d3<0)&&(d1>0||d2>0||d3>0));
 };
 export let skippedFillets=0;
+// R2 boot：這塊鋪面會不會被圓角的任何一個三角形動到。不會的話（絕大多數）直接跳過，不必先把鋪面攤成多邊形再逐一試切。
+// 四個角的座標用與 slabPolygon／pavingPoint 相同的運算式算，判斷用 convexLeavesWhole（與 subtractConvex 同一組距離），
+// 所以「沒動到」的結論與原本實際切一遍、比對是否原封不動完全一致。
+let scratchX=new Float64Array(16),scratchZ=new Float64Array(16);
+function untouchedBy(slab,triangles){
+  const polys=slab.polys;
+  if(!polys){
+    const half=slab.half,depth=slab.depth,back=0-depth/2,front=depth-depth/2;
+    scratchX[0]=slab.x+slab.dx*-half+slab.nx*back;scratchZ[0]=slab.z+slab.dz*-half+slab.nz*back;
+    scratchX[1]=slab.x+slab.dx*half+slab.nx*back;scratchZ[1]=slab.z+slab.dz*half+slab.nz*back;
+    scratchX[2]=slab.x+slab.dx*half+slab.nx*front;scratchZ[2]=slab.z+slab.dz*half+slab.nz*front;
+    scratchX[3]=slab.x+slab.dx*-half+slab.nx*front;scratchZ[3]=slab.z+slab.dz*-half+slab.nz*front;
+    for(const tri of triangles)if(!convexLeavesWhole(scratchX,scratchZ,4,tri))return false;
+    return true;
+  }
+  for(const poly of polys){
+    const n=poly.length;
+    if(n>scratchX.length){scratchX=new Float64Array(n*2);scratchZ=new Float64Array(n*2);}
+    for(let k=0;k<n;k++){scratchX[k]=poly[k][0];scratchZ[k]=poly[k][2];}
+    for(const tri of triangles)if(!convexLeavesWhole(scratchX,scratchZ,n,tri))return false;
+  }
+  return true;
+}
 function buildFillets(){
   const arms=new Map();
   for(const r of ways){
@@ -264,7 +315,8 @@ function buildFillets(){
       fillets.push(fillet);
     }
   }
-  for(const f of fillets){
+  for(const [index,f] of fillets.entries()){
+    f[INDEX]=index;
     const r=f.reach;
     for(let i=Math.floor((f.x-r)/cellSize);i<=Math.floor((f.x+r)/cellSize);i++)
       for(let j=Math.floor((f.z-r)/cellSize);j<=Math.floor((f.z+r)/cellSize);j++){
@@ -272,9 +324,38 @@ function buildFillets(){
         if(!filletCells.has(key))filletCells.set(key,[]);
         filletCells.get(key).push(f);
       }
-    const touched=new Set([...nearby(cells,f.x,f.z),...nearby(footCells,f.x,f.z)]);
-    for(const slab of touched){
+    const home=cellKey(Math.floor(f.x/cellSize),Math.floor(f.z/cellSize));
+    if(!filletHomes.has(home))filletHomes.set(home,[]);
+    filletHomes.get(home).push(f);
+  }
+}
+// R2 boot：圓角切鋪面是開機時最花時間的一段（桌機約 200 ms、手機降速後近 1 秒）：6,183 個圓角各切附近每一塊鋪面六刀，
+// 全城切出 23 萬個小多邊形、92 萬個頂點。但要用到切割結果的只有主角附近的查詢與看得到的區塊。
+// 所以改成「用到才切」：原本的做法是依圓角順序，每個圓角去切它所在格子裡的每一塊鋪面；
+// 現在是每塊鋪面第一次被讀到時（cutSlab），找出「所在格子有登記這塊鋪面」的所有圓角，依圓角順序切同樣的幾刀。
+// 對同一塊鋪面而言，切它的圓角、先後順序、每一刀的運算都和原本相同，得到的 polys、fillets 也相同。
+// f.cut（這個圓角切到的鋪面，依原本的順序）要等它格子裡的鋪面都切完才完整，由 completeFillet 補齊；
+// 開機時只需要知道「有沒有切到任何一塊」，這個答案離線算好放在烘焙檔（filletCuts），hasCut 直接查表。
+const filletHomes=new Map(); // 圓角的轉角點所在的格子 → 圓角（依順序）
+function cellRange(s,padding){ // 與 register 相同的範圍
+  const rx=Math.abs(s.dx)*s.half+Math.abs(s.nx)*s.depth/2+padding;
+  const rz=Math.abs(s.dz)*s.half+Math.abs(s.nz)*s.depth/2+padding;
+  return [Math.floor((s.x-rx)/cellSize),Math.floor((s.x+rx)/cellSize),Math.floor((s.z-rz)/cellSize),Math.floor((s.z+rz)/cellSize)];
+}
+const byIndex=(a,b)=>a[INDEX]-b[INDEX];
+function cutSlab(slab){
+  slab[CUT]=true;
+  const [i0,i1,j0,j1]=cellRange(slab,6);
+  let touching=null;
+  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){
+    const list=filletHomes.get(cellKey(i,j));
+    if(list)(touching??=[]).push(...list);
+  }
+  if(touching){
+    touching.sort(byIndex);
+    for(const f of touching){
       if(f.partial&&slab.kind==='ramp')continue;
+      if(untouchedBy(slab,f.triangles))continue;
       let polys=slab.polys??[slabPolygon(slab)],changed=false;
       for(const tri of f.triangles){
         const next=polys.flatMap(poly=>{
@@ -288,28 +369,80 @@ function buildFillets(){
       if(!changed)continue;
       slab.polys=polys;
       (slab.fillets??=[]).push(f);
-      f.cut.push(slab);
     }
+  }
+  if(Array.isArray(slab.polys))slab.polys=packPolys(slab.polys);
+}
+// 讀 slab.polys、slab.fillets 之前先呼叫
+export function ensureCut(slab){if(!slab[CUT])cutSlab(slab);}
+const COMPLETE=Symbol('complete');
+function completeFillet(f){
+  if(f[COMPLETE])return;
+  f[COMPLETE]=true;
+  // 與原本相同的走訪順序：先是鋪面格子裡的，再是步道格子裡的
+  const touched=new Set([...nearby(cells,f.x,f.z),...nearby(footCells,f.x,f.z)]);
+  for(const slab of touched){
+    ensureCut(slab);
+    if(slab.fillets?.includes(f))f.cut.push(slab);
   }
 }
 buildFillets();
+await breathe();
+const filletSig=signature().add(fillets.length);
+for(const f of fillets)filletSig.add(f.node).add(f.R).add(f.partial?1:0).add(f.x).add(f.z);
+export const filletSignature=filletSig.done();
+const bakedCuts=bakedSection('filletCuts',filletSignature);
+const cutBits=bakedCuts?unpackBits(bakedCuts.bits):null;
+// 這個圓角有沒有切到任何鋪面（原本的 f.cut.length>0）
+export function hasCut(f){
+  if(cutBits&&!f[COMPLETE])return bitAt(cutBits,f[INDEX])===1;
+  completeFillet(f);
+  return f.cut.length>0;
+}
+// 把還沒算的都算完（工具、比對用）：之後 paving、footways、fillets 的內容與原本開機時一次算完的完全相同
+export function finishPaving(){
+  for(const s of paving)ensureCut(s);
+  for(const s of footways)ensureCut(s);
+  for(const f of fillets)completeFillet(f);
+}
+// P3 memory：切過圓角或車道的鋪面多邊形（surfaceAt／curbContact／footwayAt 查詢用）原本是「陣列的陣列的 [x,0,z]」，
+// 幾十萬個小陣列約佔 45 MB JS heap。每塊鋪面切完後壓成一個 Float64Array（x、z 交錯）加各多邊形的起點，
+// 座標值不變，查詢用的運算式也和原本逐項相同。
+function packPolys(polys){
+  let count=0;
+  for(const poly of polys)count+=poly.length;
+  const p=new Float64Array(count*2),start=new Uint32Array(polys.length+1);
+  let at=0;
+  for(let k=0;k<polys.length;k++){
+    start[k]=at;
+    for(const v of polys[k]){p[at++]=v[0];p[at++]=v[2];}
+  }
+  start[polys.length]=at;
+  return {p,start};
+}
 // Inside a rounded kerb corner that was cut out of raised or footway paving.
 export function filletAt(x,y){
   x*=unit;y*=unit;
   for(const f of filletCells.get(cellKey(Math.floor(x/cellSize),Math.floor(y/cellSize)))??[]){
-    if(!f.cut.length||!f.triangles.some(t=>inTriangle(x,y,t)))continue;
+    if(!f.triangles.some(t=>inTriangle(x,y,t))||!hasCut(f))continue;
     if(f.partial&&f.ramps.some(r=>Math.abs(along(r,x,y))<=r.half&&across(r,x,y)+r.depth/2>=0&&across(r,x,y)+r.depth/2<=r.depth))continue;
     return f;
   }
   return null;
 }
-const inPolygon=(x,z,poly)=>{
-  let inside=false;
-  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
-    const a=poly[i],b=poly[j];
-    if((a[2]>z)!==(b[2]>z)&&x<(b[0]-a[0])*(z-a[2])/(b[2]-a[2])+a[0])inside=!inside;
+// 點是否落在其中一個多邊形內（原本的 polys.some(poly=>inPolygon(x,z,poly))）
+const inPolys=(x,z,polys)=>{
+  const p=polys.p,start=polys.start;
+  for(let k=0;k+1<start.length;k++){
+    const s=start[k],e=start[k+1];
+    let inside=false;
+    for(let i=s,j=e-2;i<e;j=i,i+=2){
+      const az=p[i+1],bz=p[j+1];
+      if((az>z)!==(bz>z)&&x<(p[j]-p[i])*(z-az)/(bz-az)+p[i])inside=!inside;
+    }
+    if(inside)return true;
   }
-  return inside;
+  return false;
 };
 export function pavingHeight(s,t,d){
   return roadLevel+s.rise*(s.kind==='ramp'?Math.max(0,Math.min(1,d/s.depth)):1);
@@ -321,12 +454,13 @@ export function surfaceAt(x,y,result){
   for(const s of nearby(cells,x,y)){
     const t=along(s,x,y),d=across(s,x,y)+s.depth/2;
     if(Math.abs(t)>s.half||d<0||d>s.depth)continue;
+    if(!s[CUT])cutSlab(s);
     const h=pavingHeight(s,t,d);
     if(s.kind==='ramp'){
       if(h<rampHeight&&(!s.polys||!carriagewayAt(x/unit,y/unit))){ramp=s;rampHeight=h;}
       continue;
     }
-    if(s.polys&&!s.polys.some(poly=>inPolygon(x,y,poly)))continue; // A25 rounded corners
+    if(s.polys&&!inPolys(x,y,s.polys))continue; // A25 rounded corners
     if(h>height){top=s;height=h;}
   }
   if(!ramp&&!top)return null;
@@ -336,19 +470,24 @@ export function surfaceAt(x,y,result){
   return result;
 }
 // Extra separating axes for the small subset of ramps clipped by skew carriageways.
-function hitsPolygon(poly,x,z,ux,uz,length,width){
+function hitsPolygon(p,s,e,x,z,ux,uz,length,width){
   const axes=[[ux,uz],[-uz,ux]];
-  for(let i=0;i<poly.length;i++){
-    const a=poly[i],b=poly[(i+1)%poly.length],dx=b[0]-a[0],dz=b[2]-a[2];
+  for(let i=s;i<e;i+=2){
+    const j=i+2===e?s:i+2,dx=p[j]-p[i],dz=p[j+1]-p[i+1];
     if(Math.abs(dx)+Math.abs(dz)>.00001)axes.push([-dz,dx]);
   }
   for(const [ax,az] of axes){
     let lo=Infinity,hi=-Infinity;
-    for(const p of poly){const v=(p[0]-x)*ax+(p[2]-z)*az;lo=Math.min(lo,v);hi=Math.max(hi,v);}
+    for(let i=s;i<e;i+=2){const v=(p[i]-x)*ax+(p[i+1]-z)*az;lo=Math.min(lo,v);hi=Math.max(hi,v);}
     const extent=Math.abs(ax*ux+az*uz)*length+Math.abs(az*ux-ax*uz)*width;
     if(lo>=extent||hi<=-extent)return false;
   }
   return true;
+}
+function hitsPolys(polys,x,z,ux,uz,length,width){
+  const p=polys.p,start=polys.start;
+  for(let k=0;k+1<start.length;k++)if(hitsPolygon(p,start[k],start[k+1],x,z,ux,uz,length,width))return true;
+  return false;
 }
 export function curbContact(x,y,halfLength,halfWidth,heading,ramps=true){
   x*=unit;y*=unit;halfLength*=unit;halfWidth*=unit;
@@ -361,7 +500,7 @@ export function curbContact(x,y,halfLength,halfWidth,heading,ramps=true){
     const dx=x-s.x,dz=y-s.z;
     if(Math.abs(dx*ux+dz*uz)<halfLength+s.half*l+s.depth/2*w&&
        Math.abs(dz*ux-dx*uz)<halfWidth+s.half*w+s.depth/2*l&&
-       (!s.polys||s.polys.some(poly=>hitsPolygon(poly,x,y,ux,uz,halfLength,halfWidth))))return true;
+       (ensureCut(s),!s.polys||hitsPolys(s.polys,x,y,ux,uz,halfLength,halfWidth)))return true;
   }
   return false;
 }
@@ -389,7 +528,7 @@ export function carriagewayAt(x,y){
 export function footwayAt(x,y){
   x*=unit;y*=unit;
   return nearby(footCells,x,y).some(s=>Math.abs(along(s,x,y))<=s.half&&Math.abs(across(s,x,y))<=s.depth/2&&
-    (!s.polys||s.polys.some(poly=>inPolygon(x,y,poly))));
+    (ensureCut(s),!s.polys||inPolys(x,y,s.polys)));
 }
 
 // Project the oriented ground footprint onto the nearest lane that can hold it.

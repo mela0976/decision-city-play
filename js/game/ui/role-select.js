@@ -2,8 +2,8 @@
 // 寬螢幕六張並排；直向或窄螢幕改成可左右滑動的卡片，滑到中間那張就是選中的。
 // 鍵盤：左右鍵換人，動作鍵（空白鍵、Enter、E）確認。
 
-import { h, fill, reducedMotion } from '../dom.js?v=3501bbea';
-import { T, METER_IDS, METER_NAMES } from '../strings.js?v=3501bbea';
+import { h, fill, reducedMotion, lazyArt, releaseArt } from '../dom.js?v=13a65466';
+import { T, METER_IDS, METER_NAMES } from '../strings.js?v=13a65466';
 
 export function showRoleSelect({ screen, assets, roles, onPick, onBack, sfx }) {
   let selected = roles[0];
@@ -31,7 +31,7 @@ export function showRoleSelect({ screen, assets, roles, onPick, onBack, sfx }) {
     const card = h(
       'button',
       { type: 'button', class: 'role-card', dataset: { role: role.id }, 'aria-pressed': 'false' },
-      assets.art(role.portrait, { kind: 'portrait' }),
+      lazyArt(assets.art(role.portrait, { kind: 'portrait', fit: true })),
       h('strong', { class: 'role-title', text: role.title }),
       h('span', { class: 'role-tagline', text: role.tagline || '' }),
       meters,
@@ -108,6 +108,7 @@ export function showRoleSelect({ screen, assets, roles, onPick, onBack, sfx }) {
       clearTimeout(settle);
       window.removeEventListener('keydown', onKey);
       root.remove();
+      releaseArt(assets, root);
     },
   };
 }

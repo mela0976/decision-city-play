@@ -1,11 +1,11 @@
 // Seasonal lighting follows existing plaza trees, facade polygons and elevated footways.
-import * as T from '../vendor/three.module.min.js?v=3501bbea';
-import {courtPlanters,courtPoint} from '../entry-courts.mjs?v=3501bbea';
-import {buildings,byId,civicWalkway,metersPerUnit as unit,toWorld} from '../world.mjs?v=3501bbea';
-import {marketCarts,nightMarketOpen} from '../night-market.mjs?v=3501bbea';
-import {visitLandscapeTrees} from './vegetation.js?v=3501bbea';
-import {skywalks} from './landmarks.js?v=3501bbea';
-import {canvasTexture,hash,shapes} from './city-primitives.js?v=3501bbea';
+import * as T from '../vendor/three.module.min.js?v=13a65466';
+import {courtPlanters,courtPoint} from '../entry-courts.mjs?v=13a65466';
+import {buildings,byId,civicWalkway,metersPerUnit as unit,toWorld} from '../world.mjs?v=13a65466';
+import {marketCarts,nightMarketOpen} from '../night-market.mjs?v=13a65466';
+import {visitLandscapeTrees} from './vegetation.js?v=13a65466';
+import {skywalks} from './landmarks.js?v=13a65466';
+import {canvasTexture,hash,shapes} from './city-primitives.js?v=13a65466';
 
 // Crop just the glazing from the two authored retail atlases. Other materials retain their full UVs.
 const glazing=shapes.plane.clone();

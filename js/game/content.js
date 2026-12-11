@@ -2,8 +2,11 @@
 // useFixtures 為真時改讀 js/game/dev/fixtures/ 的假資料。
 // 英日版（lang.js）：中文原檔照常載入，再疊上 content/i18n/<lang>/ 的同名譯檔。譯檔缺少或結構和原檔不同時，
 // 那一檔退回中文並在主控台警告一次。語音照中文原句找檔，所以載入時記下每句譯文對應的中文（見 voiceTexts）。
+// 下載順序：彼此不相依的檔案一開始就全部發出去（主要十檔、職能劇本、職能過場、譯檔清單），
+// 支線等 missions.json 一到就發、譯檔等清單一到就發——不是一輪等完再發下一輪。
+// 標題畫面要等內容載完才出現，手機網路每多一輪往返就多等零點幾秒（中文版原本四輪，英日版八輪）。
 
-import { LANG, T, ZH_T } from './strings.js?v=3501bbea';
+import { LANG, T, ZH_T } from './strings.js?v=13a65466';
 
 export const CONTENT_FILES = ['roles', 'books', 'missions', 'quiz', 'npcs', 'radio', 'grandma', 'endings', 'story', 'feed'];
 const FEED_FORMATS = new Set(['livestream', 'dashcam', 'story', 'forum', 'chat', 'short', 'meeting', 'aichat']);
@@ -16,6 +19,16 @@ export class ContentError extends Error {
     this.file = file;
     this.kind = kind;
     this.detail = detail || '';
+  }
+}
+
+/** 讀得到就回傳內容，讀不到回傳 null（選用的檔案：支線、職能劇本、譯檔）。 */
+async function fetchOptional(url) {
+  try {
+    const response = await fetch(url, { cache: 'no-cache' });
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
   }
 }
 
@@ -95,19 +108,18 @@ async function createLocalizer({ useFixtures, injected }) {
     }
   }
   const missing = [];
+  const asked = new Map();
   const read = async (rel) => {
     if (bundled) {
       const key = rel.replace(/\.json$/, '');
       return key.startsWith('side/') ? bundled.side?.[key.slice(5)] ?? null : bundled[key] ?? null;
     }
     if (!listed.has(rel)) return null;
-    try {
-      const response = await fetch(new URL(rel, base), { cache: 'no-cache' });
-      return response.ok ? await response.json() : null;
-    } catch {
-      return null;
-    }
+    if (!asked.has(rel)) asked.set(rel, fetchOptional(new URL(rel, base)));
+    return asked.get(rel);
   };
+  // 會用到的譯檔（最上層的內容檔與每年的支線）現在就發請求，不等中文原檔一輪一輪載完
+  for (const rel of listed) if (/^(side\/)?[\w-]+\.json$/.test(rel)) read(rel);
   return {
     voice,
     /** 回傳這一檔要用的內容：譯檔可用就用譯檔（已標上 _zh），否則原檔。 */
@@ -178,17 +190,12 @@ function validate(raw) {
  * 支線：每個年份一個檔（content/game/side/<年份>.json）。任何一檔讀不到或格式不對都只是少那一年的支線，不影響主線。
  * 回傳 { missions, byId, chapters, chapterById, npcs, failed }。
  */
-async function loadSide({ base, years, injected, knownNpcIds, localizer }) {
+async function loadSide({ base, years, injected, knownNpcIds, localizer, started = null }) {
   const out = { missions: [], byId: new Map(), chapters: [], chapterById: new Map(), npcs: [], failed: [] };
   const files = await Promise.all(
     years.map(async (year) => {
-      try {
-        if (injected && typeof injected === 'object') return injected[year] || null;
-        const response = await fetch(new URL(`side/${year}.json`, base), { cache: 'no-cache' });
-        return response.ok ? await response.json() : null;
-      } catch {
-        return null;
-      }
+      if (injected && typeof injected === 'object') return injected[year] || null;
+      return started?.get(year) ?? fetchOptional(new URL(`side/${year}.json`, base));
     }).map(async (pending, i) => (localizer ? localizer.localize(`side/${years[i]}.json`, await pending) : pending)),
   );
   years.forEach((year, i) => {
@@ -231,18 +238,29 @@ export async function loadContent({ useFixtures = false } = {}) {
   let raw;
   let source;
   const injected = window.__DC_CONTENT__;
-  if (!useFixtures && injected && typeof injected === 'object') {
+  const bundle = !useFixtures && injected && typeof injected === 'object';
+  // 譯檔清單與譯檔、職能劇本、職能過場：和主要內容同時下載
+  const localizerPending = createLocalizer({ useFixtures, injected: bundle ? injected : null });
+  const fetched = !bundle && !useFixtures;
+  const roleMissionsPending = fetched ? fetchOptional(new URL('content/game/role-missions.json', document.baseURI)) : null;
+  const roleInterludesPending = fetched ? fetchOptional(new URL('content/game/role-interludes.json', document.baseURI)) : null;
+  const sideStarted = new Map();
+  if (bundle) {
     raw = injected;
     source = 'bundle';
   } else {
     const base = useFixtures ? new URL('./dev/fixtures/', import.meta.url) : new URL('content/game/', document.baseURI);
-    const entries = await Promise.all(
-      CONTENT_FILES.map(async (file) => [file, await fetchJson(new URL(`${file}.json`, base), file)]),
-    );
+    const pending = new Map(CONTENT_FILES.map((file) => [file, fetchJson(new URL(`${file}.json`, base), file)]));
+    // 支線：missions.json 一到就知道有哪些年份，馬上發，不等其他九個檔
+    pending.get('missions').then((list) => {
+      if (!Array.isArray(list)) return;
+      for (const year of new Set(list.map((m) => m?.year).filter(Number.isInteger))) sideStarted.set(year, fetchOptional(new URL(`side/${year}.json`, base)));
+    }, () => {});
+    const entries = await Promise.all(CONTENT_FILES.map(async (file) => [file, await pending.get(file)]));
     raw = Object.fromEntries(entries);
     source = useFixtures ? 'fixtures' : 'content';
   }
-  const localizer = await createLocalizer({ useFixtures, injected: source === 'bundle' ? injected : null });
+  const localizer = await localizerPending;
   if (localizer) {
     const local = await Promise.all(CONTENT_FILES.map((file) => localizer.localize(`${file}.json`, raw[file])));
     raw = { ...raw, ...Object.fromEntries(CONTENT_FILES.map((file, i) => [file, local[i]])) };
@@ -254,7 +272,7 @@ export async function loadContent({ useFixtures = false } = {}) {
   // 支線：主線有哪些年份就找哪些年份的檔；新 NPC 併進 NPC 表（標上 sideYear，那一年開放後才出現在街上）
   const sideBase = useFixtures ? new URL('./dev/fixtures/', import.meta.url) : new URL('content/game/', document.baseURI);
   const years = [...new Set(missions.map((m) => m.year).filter(Number.isInteger))].sort();
-  const side = await loadSide({ base: sideBase, years, injected: source === 'bundle' ? raw.side || {} : null, knownNpcIds: new Set(raw.npcs.map((n) => n.id)), localizer });
+  const side = await loadSide({ base: sideBase, years, injected: source === 'bundle' ? raw.side || {} : null, knownNpcIds: new Set(raw.npcs.map((n) => n.id)), localizer, started: sideStarted });
   raw.npcs = [...raw.npcs, ...side.npcs];
   // 職能劇本：每個職能一條自己的主線（content/game/role-missions.json，由 tools/build_role_missions.py 合併）。
   // 沒有這個檔或結構不對就用通用版。譯文照一般譯檔的方式疊上去，語音也照中文原句找。
@@ -262,10 +280,7 @@ export async function loadContent({ useFixtures = false } = {}) {
   if (!useFixtures) {
     try {
       let rm = source === 'bundle' ? raw['role-missions'] ?? null : null;
-      if (!rm && source !== 'bundle') {
-        const response = await fetch(new URL('content/game/role-missions.json', document.baseURI), { cache: 'no-cache' });
-        rm = response.ok ? await response.json() : null;
-      }
+      if (!rm && source !== 'bundle') rm = await roleMissionsPending;
       if (rm && localizer) rm = await localizer.localize('role-missions.json', rm);
       if (rm && typeof rm === 'object') {
         roleMissions = new Map(Object.entries(rm).filter(([, list]) => Array.isArray(list) && list.length === missions.length)
@@ -280,10 +295,7 @@ export async function loadContent({ useFixtures = false } = {}) {
   if (!useFixtures) {
     try {
       let ri = source === 'bundle' ? raw['role-interludes'] ?? null : null;
-      if (!ri && source !== 'bundle') {
-        const response = await fetch(new URL('content/game/role-interludes.json', document.baseURI), { cache: 'no-cache' });
-        ri = response.ok ? await response.json() : null;
-      }
+      if (!ri && source !== 'bundle') ri = await roleInterludesPending;
       if (ri && localizer) ri = await localizer.localize('role-interludes.json', ri);
       if (ri && typeof ri === 'object') roleInterludes = new Map(Object.entries(ri).filter(([, list]) => Array.isArray(list))
         .map(([role, list]) => [role, new Map(list.map((item) => [item.after, item]))]));

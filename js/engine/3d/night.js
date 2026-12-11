@@ -1,10 +1,11 @@
-import * as T from '../vendor/three.module.min.js?v=3501bbea';
-import {canvasTexture,hash,shapes} from './city-primitives.js?v=3501bbea';
-import {venues,venuePoint} from '../venue-entrances.mjs?v=3501bbea'; // A27
-import {byId,metersPerUnit as unit} from '../world.mjs?v=3501bbea';
-import {signalState} from '../street-crossings.mjs?v=3501bbea'; // A24
-import {marketCarts,nightMarketOpen} from '../night-market.mjs?v=3501bbea';
-import {nightScenes,vendorCounters} from './night-scenes.js?v=3501bbea';
+import * as T from '../vendor/three.module.min.js?v=13a65466';
+import {canvasTexture,hash,shapes} from './city-primitives.js?v=13a65466';
+import {uploadInstances,uploadUsed} from './gpu-only.js?v=13a65466';
+import {venues,venuePoint} from '../venue-entrances.mjs?v=13a65466'; // A27
+import {byId,metersPerUnit as unit} from '../world.mjs?v=13a65466';
+import {signalState} from '../street-crossings.mjs?v=13a65466'; // A24
+import {marketCarts,nightMarketOpen} from '../night-market.mjs?v=13a65466';
+import {nightScenes,vendorCounters} from './night-scenes.js?v=13a65466';
 
 export const windowKinds=['old','oldB','oldC','new','towerB','towerC','office'];
 const shopKinds=[...'abcdefghijkl'].map(letter=>'shop'+letter).concat('mall');
@@ -158,12 +159,11 @@ function localLighting(group,doc,glow,has){
         pool(f.x+forwardX*stretch*.36,f.z+forwardZ*stretch*.36,stretch,2.35,facing-Math.PI/2,tint,energy*gain,streaks);
       }
     }
-    haloGeometry.setDrawRange(0,points);haloPositions.needsUpdate=true;haloMaterial.opacity=lamps*(rain?.72:.54);
-    pools.instanceMatrix.needsUpdate=true;
-    if(pools.instanceColor)pools.instanceColor.needsUpdate=true;
+    haloGeometry.setDrawRange(0,points);uploadUsed(haloPositions,points);haloMaterial.opacity=lamps*(rain?.72:.54);
+    // 只傳這一幀用到的那幾個位置（見 gpu-only.js）
+    uploadInstances(pools);
     streaks.visible=streaks.count>0;
-    streaks.instanceMatrix.needsUpdate=true;
-    if(streaks.instanceColor)streaks.instanceColor.needsUpdate=true;
+    uploadInstances(streaks);
   }
   function windowLight(a,b,nx,nz,kind){
     const x=(a[0]+b[0])/2,z=(a[2]+b[2])/2;

@@ -1,5 +1,6 @@
 import landuse from './data/xinyi-landuse.json' with {type:'json'};
-import {metersPerUnit as unit,toWorld,inWuxing,roadAt,worldContact,random,roads,locations,civicWalkway} from './world.mjs?v=3501bbea';
+import {metersPerUnit as unit,toWorld,inWuxing,roadAt,worldContact,random,roads,locations,civicWalkway,worldSignature} from './world.mjs?v=13a65466';
+import {decisions,signature} from './data/baked.mjs?v=13a65466'; // R2 boot
 
 // Residential rings keep their original character; the wide ring covers every other gap in the map.
 const neighborhoods=[
@@ -8,7 +9,7 @@ const neighborhoods=[
   {center:toWorld(25.044,121.5596),radius:255,civic:false},
   {center:toWorld(25.0335,121.5640),radius:1150,civic:false,sparse:true},
 ];
-import {occupancy} from './collision.mjs?v=3501bbea';
+import {occupancy} from './collision.mjs?v=13a65466';
 const civicCenter=toWorld(25.0375,121.5664);
 const walkwayHalfWidth=20/unit;
 
@@ -51,14 +52,20 @@ export function urbanInfill(){
     }
     return false;
   }
+  // R2 boot：每個候選位置「放不放得下」要查用地、車道、建物與已放的地塊，全城約七萬個候選。
+  // 有烘焙資料時照順序讀答案（decide.replay），不查；只給這些查詢用的佔位格（occupied）也就不必建。
+  const landSig=signature().text(worldSignature).add(landuse.features.length);
+  for(const feature of landuse.features)landSig.add(feature[0]).add(feature[3].length);
+  const decide=decisions('urbanInfill',landSig.done());
   const parcels=[],step=20/unit;
   const found=new Set();
   for(const {center,radius,civic,sparse} of neighborhoods){
     for(let iy=Math.floor((center.y-radius/unit)/step);iy*step<center.y+radius/unit;iy++){
       for(let ix=Math.floor((center.x-radius/unit)/step);ix*step<center.x+radius/unit;ix++){
         const x=(ix+.5)*step,y=(iy+.5)*step,id=iy*65536+ix;
-        if(found.has(id)||Math.hypot(x-center.x,y-center.y)*unit>radius||designation(x,y))continue;
-        if(overlapsWalkway(x,y,9/unit,9/unit)||roadAt(x,y,-13/unit)||worldContact(x,y,9/unit,9/unit))continue;
+        if(found.has(id)||Math.hypot(x-center.x,y-center.y)*unit>radius)continue;
+        if(decide.replay?decide.take():decide.put(designation(x,y)||
+          overlapsWalkway(x,y,9/unit,9/unit)||roadAt(x,y,-13/unit)||Boolean(worldContact(x,y,9/unit,9/unit))))continue;
         found.add(id);
         const sample=random(id),housing=!civic&&sample>(sparse?.58:.48);
         const pick=random(id*3+11);
@@ -81,12 +88,21 @@ export function urbanInfill(){
       if(roadAt(q.x/unit+a*hw,q.z/unit+b*hd,0))return false;
     return true;
   };
-  for(let i=parcels.length-1;i>=0;i--)if(!footprintClear(parcels[i]))parcels.splice(i,1);
-  const occupied=occupancy();
-  for(const q of parcels){
+  for(let i=parcels.length-1;i>=0;i--)if(decide.replay?decide.take():decide.put(!footprintClear(parcels[i])))parcels.splice(i,1);
+  const occupied=decide.replay?null:occupancy();
+  if(occupied)for(const q of parcels){
     if(q.housing)occupied.put({x:q.x/unit,y:q.z/unit,width:q.depth/2/unit},q.width/2/unit,'parcel');
     else if(q.tree)occupied.put({x:q.x/unit,y:q.z/unit,width:.20/unit},.20/unit,'tree');
   }
+  // 九個取樣點都不在車道與指定用地上
+  const sampleClear=(x,y,dx,dz,span,depth,local)=>{
+    let clear=true;
+    for(const t of [-.5,0,.5])for(const d of [-.5,0,.5]){
+      const px=x+(dx*span*t-dz*depth*d)/unit,py=y+(dz*span*t+dx*depth*d)/unit;
+      if(roadAt(px,py,-(local?1.1:2.3)/unit)||designation(px,py))clear=false;
+    }
+    return clear;
+  };
   for(const [index,[ax,ay,bx,by,w,e]] of roads.entries()){
     const local=inWuxing((ax+bx)/2,(ay+by)/2);
     if(e.way.layer!==0||e.d*unit<8)continue;
@@ -102,16 +118,10 @@ export function urbanInfill(){
       const setback=w*unit/2+(local?1.65:3.7),offset=side*(setback+depth/2);
       const x=ax+(dx*along-dz*offset)/unit,y=ay+(dz*along+dx*offset)/unit;
       if(overlapsWalkway(x,y,halfX,halfY)||locations.some(p=>Math.hypot(x-p.x,y-p.y)*unit<16))continue;
-      if(worldContact(x,y,(span/2+.45)/unit,(depth/2+.55)/unit,heading)||designation(x,y))continue;
       const pose={x,y,heading,width:(depth/2+.1)/unit};
-      if(occupied.hit(x,y,(span/2+.12)/unit,pose))continue;
-      let clear=true;
-      for(const t of [-.5,0,.5])for(const d of [-.5,0,.5]){
-        const px=x+(dx*span*t-dz*depth*d)/unit,py=y+(dz*span*t+dx*depth*d)/unit;
-        if(roadAt(px,py,-(local?1.1:2.3)/unit)||designation(px,py))clear=false;
-      }
-      if(!clear)continue;
-      occupied.put(pose,span/2/unit,'parcel');
+      if(decide.replay?decide.take():decide.put(Boolean(worldContact(x,y,(span/2+.45)/unit,(depth/2+.55)/unit,heading))||designation(x,y)||
+        Boolean(occupied.hit(x,y,(span/2+.12)/unit,pose))||!sampleClear(x,y,dx,dz,span,depth,local)))continue;
+      if(occupied)occupied.put(pose,span/2/unit,'parcel');
       const fromCivic=Math.hypot(x-civicCenter.x,y-civicCenter.y)*unit;
       const civic=fromCivic<485;
       const sample=random(index*13+i+side*7);
@@ -123,5 +133,6 @@ export function urbanInfill(){
         setback:!civic&&mix>.62?1:0});
     }
   }
+  decide.end();
   return cached=parcels;
 }

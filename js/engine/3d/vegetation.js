@@ -1,9 +1,10 @@
 import {
-  civicWalkway, locations, metersPerUnit as unit, random, roadAt, roadOptions, roads, toWorld, worldContact,
-} from '../world.mjs?v=3501bbea';
-import {crossingForNode} from '../street-crossings.mjs?v=3501bbea';
-import {onRiversidePath} from '../riverside-bank.mjs?v=3501bbea';
-import {venues,venueLocal} from '../venue-entrances.mjs?v=3501bbea';
+  civicWalkway, locations, metersPerUnit as unit, nearestOnRoad, random, roadAt, roadOptions, roads, toWorld, worldContact, worldSignature,
+} from '../world.mjs?v=13a65466';
+import {decisions,signature} from '../data/baked.mjs?v=13a65466'; // R2 boot
+import {crossingForNode} from '../street-crossings.mjs?v=13a65466';
+import {onRiversidePath} from '../riverside-bank.mjs?v=13a65466';
+import {venues,venueLocal} from '../venue-entrances.mjs?v=13a65466';
 import landuse from '../data/xinyi-landuse.json' with {type:'json'};
 
 const tau=2*Math.PI;
@@ -116,7 +117,8 @@ let landscapeTrees;
 let landscapeHedges;
 let landscapeMedians=[];
 
-function plantAvenues(addTree,addHedge,addMedian=()=>{}){
+function plantAvenues(addTree,addHedge,addMedian=()=>{},decide={replay:false,put:v=>v,putByte:v=>v}){
+  const roadIndex=decide.replay?null:new Map(roads.map((r,i)=>[r,i]));
   const distanceByWay=new Map();
   for(const [ax,az,bx,bz,width,edge] of roads){
     if(edge.way.layer!==0)continue;
@@ -152,12 +154,23 @@ function plantAvenues(addTree,addHedge,addMedian=()=>{}){
     if(edge.forward===edge.reverse)continue;
     for(let t=start;t<end-2;t+=5.4){
       const span=Math.min(5.4,end-t),[x,z]=at(t+span/2,0);
-      const opposite=roadOptions(x/unit,z/unit,16).find(({r,t,d})=>{
-        const other=r[5];
-        const along=((r[2]-r[0])*dx+(r[3]-r[1])*dz)/other.d;
-        return other.way.id!==edge.way.id&&other.way.name===edge.way.name&&other.forward!==other.reverse&&
-          along*(edge.forward===other.forward?1:-1)<-.95&&t>.03&&t<.97&&d*unit<28;
-      });
+      // R2 boot：對向車道原本要先找最近的 16 條路再逐條篩。烘焙資料記的是「有沒有」與那條路的編號（拆成兩個位元組）；
+      // 最近點與距離用 nearestOnRoad 重算，運算式與 roadOptions 回傳的相同。
+      let opposite;
+      if(decide.replay){
+        if(decide.take()){
+          const r=roads[decide.takeByte()*256+decide.takeByte()];
+          opposite={...nearestOnRoad(x/unit,z/unit,r),r};
+        }
+      }else{
+        opposite=roadOptions(x/unit,z/unit,16).find(({r,t,d})=>{
+          const other=r[5];
+          const along=((r[2]-r[0])*dx+(r[3]-r[1])*dz)/other.d;
+          return other.way.id!==edge.way.id&&other.way.name===edge.way.name&&other.forward!==other.reverse&&
+            along*(edge.forward===other.forward?1:-1)<-.95&&t>.03&&t<.97&&d*unit<28;
+        });
+        if(decide.put(Boolean(opposite))){const index=roadIndex.get(opposite.r);decide.putByte(index>>8);decide.putByte(index&255);}
+      }
       if(!opposite)continue;
       const gap=opposite.d*unit-(width+opposite.r[4])*unit/2;
       if(gap<1.35)continue;
@@ -165,7 +178,7 @@ function plantAvenues(addTree,addHedge,addMedian=()=>{}){
       const mx=x+(opposite.x*unit-x)*fraction,mz=z+(opposite.y*unit-z)*fraction;
       // 中間還夾著別條車道（例如仁愛路四條平行車道時抓到更遠那條）就不是分隔島：整個寬度都不能壓到路面
       const nx=(opposite.x*unit-x)/(opposite.d*unit),nz=(opposite.y*unit-z)/(opposite.d*unit);
-      const islandClear=[-.42,-.25,0,.25,.42].every(f=>!roadAt((mx+nx*gap*f)/unit,(mz+nz*gap*f)/unit,-.2/unit));
+      const islandClear=decide.replay?decide.take():decide.put([-.42,-.25,0,.25,.42].every(f=>!roadAt((mx+nx*gap*f)/unit,(mz+nz*gap*f)/unit,-.2/unit)));
       if(!islandClear)continue;
       // 分隔島鋪草地；夠寬（3 公尺以上）就在中間種一排大樹，像真的林蔭大道
       if(gap>=2.2)addMedian(mx,mz,span,heading,gap);
@@ -196,6 +209,11 @@ export function visitLandscapeTrees(visit){
   if(!landscapeTrees){
     landscapeTrees=[];
     landscapeHedges=[];
+    // R2 boot：每棵樹、每段綠籬「種不種得下」要查車道、建物、水域、附近已種的與門口走道，全城兩萬多個候選位置。
+    // 有烘焙資料時照順序讀答案（decide.replay），不查；只給「附近已種的」查詢用的格子也就不必建。
+    const treeSig=signature().text(worldSignature).add(landuse.features.length).add(venues.size);
+    for(const feature of landuse.features)treeSig.add(feature[0]).add(feature[3].length);
+    const decide=decisions('landscape',treeSig.done());
     // P2 perf：「附近已經有樹／綠籬」改用格子只比附近的（原本每次比對全部），判斷條件與結果相同。
     const treeCells=new Map(),hedgeCells=new Map();
     const crowded=(cells,size,x,z,limit)=>{
@@ -213,35 +231,38 @@ export function visitLandscapeTrees(visit){
       list.push(item);
     };
     const add=(x,z,seed,species,width,scale,avenue=false)=>{
-      if(!clearGround(x/unit,z/unit,.62)||crowded(treeCells,6,x,z,5.8))return;
+      if(decide.replay?decide.take():decide.put(!clearGround(x/unit,z/unit,.62)||crowded(treeCells,6,x,z,5.8)))return;
       const tree={x,z,seed,species,width,scale,avenue};
-      landscapeTrees.push(tree);remember(treeCells,6,tree);
+      landscapeTrees.push(tree);
+      if(!decide.replay)remember(treeCells,6,tree);
     };
     const addHedge=(x,z,length,heading,median=false)=>{
       const dx=Math.cos(heading),dz=-Math.sin(heading);
-      const clear=[-.47,-.25,0,.25,.47].every(t=>clearGround((x+dx*t*length)/unit,(z+dz*t*length)/unit,.43));
-      if(!clear||crowded(hedgeCells,1.5,x,z,1.25))return;
-      // 綠籬會擋人：店門口與地點入口前後留開口，讓人從路邊走得到門口
-      if(locations.some(site=>Math.hypot(x-site.x*unit,z-site.y*unit)<length/2+14))return;
+      // 依原本的順序：地面淨空、附近已有綠籬、
+      // 綠籬會擋人：店門口與地點入口前後留開口，讓人從路邊走得到門口、
       // 門口正前方往街上的那條走道也不能有綠籬：綠籬離地點超過上面的半徑時（例如 client_hq 前 17 m 那排連續綠籬），
       // 下車的人會被整排擋住、走不到門口
-      if(blocksVenueWalk(x,z,length,dx,dz))return;
+      if(decide.replay?decide.take():decide.put(
+        ![-.47,-.25,0,.25,.47].every(t=>clearGround((x+dx*t*length)/unit,(z+dz*t*length)/unit,.43))||crowded(hedgeCells,1.5,x,z,1.25)||
+        locations.some(site=>Math.hypot(x-site.x*unit,z-site.y*unit)<length/2+14)||
+        blocksVenueWalk(x,z,length,dx,dz)))return;
       const hedge={x,z,length,heading,median};
-      landscapeHedges.push(hedge);remember(hedgeCells,1.5,hedge);
+      landscapeHedges.push(hedge);
+      if(!decide.replay)remember(hedgeCells,1.5,hedge);
     };
     for(let z=civicWalkway.y0*unit+3.6;z<civicWalkway.y1*unit;z+=spacing){
       for(const side of [-1,1]){
         const seed=Math.round(z)*2+side;
         for(const margin of [3.4,4.7,5.9]){
           const x=civicWalkway.x*unit+margin*side;
-          if(!clearGround(x/unit,z/unit,.62))continue;
+          if(decide.replay?decide.take():decide.put(!clearGround(x/unit,z/unit,.62)))continue;
           add(x,z,seed,seed%3===0?'camphor':'terminalia',.35,1,true);
           break;
         }
       }
     }
     landscapeMedians=[];
-    plantAvenues(add,addHedge,(x,z,length,heading,gap)=>landscapeMedians.push({x,z,length,heading,gap}));
+    plantAvenues(add,addHedge,(x,z,length,heading,gap)=>landscapeMedians.push({x,z,length,heading,gap}),decide);
     // Choose mature trees inside mapped green space, away from the venue and water footprints.
     for(const [id,kind,name,coordinates] of landuse.features){
       if(kind!=='green'||!name)continue;
@@ -257,8 +278,9 @@ export function visitLandscapeTrees(visit){
             const seed=id+Math.round(gx*17+gz*149);
             const x=gx+random(seed)*spacing,z=gz+random(seed+7)*spacing;
             const distance=Math.hypot(x-focus.x,z-focus.y);
-            if(distance>range||distance<6/unit||!inside(ring,x,z)||random(seed+12)<.48)continue;
-            if(river&&onRiversidePath(x*unit,z*unit,2))continue; // keep the promenade clear
+            if(distance>range||distance<6/unit)continue;
+            if(decide.replay?decide.take():decide.put(!inside(ring,x,z)||random(seed+12)<.48||
+              (river&&onRiversidePath(x*unit,z*unit,2))))continue; // keep the promenade clear
             add(x*unit,z*unit,seed,mix[Math.abs(seed)%mix.length],.43,1.46);
           }
         }
@@ -269,6 +291,7 @@ export function visitLandscapeTrees(visit){
       add(temple.x*unit+dx,temple.y*unit+dz,8319,'banyan',.44,1.45);
       if(landscapeTrees.length>previous)break;
     }
+    decide.end();
   }
   landscapeTrees.forEach(visit);
 }

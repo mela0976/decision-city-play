@@ -11,7 +11,7 @@
 // 音效、提示列等偏好另存 decision-city-prefs-v1。破關紀錄與年度重玩的成績也記在偏好裡（finished、lastRole、replay），
 // 所以重新開一局、或年度重玩，都不會動到主線存檔。
 
-import { METER_IDS } from './strings.js?v=3501bbea';
+import { METER_IDS } from './strings.js?v=13a65466';
 
 export const SAVE_KEY = 'decision-city-save-v1';
 export const SAVE_VERSION = 1;
@@ -142,4 +142,88 @@ export function createStore() {
       }
     },
   };
+}
+
+// ── 畫質（第四輪記憶體）──────────────────────────────
+// 預設畫質壓在 1 GB 以內（引擎的分級見 js/engine/3d/city-primitives.js）。玩家在選單打開「高畫質」才用原本的電腦畫質：
+//   decision-city-quality-v1 = 'high'   玩家選了高畫質（引擎載入前由 main.js 設 DC_MEM_TIER='high'）
+//   decision-city-memtier-v1 = 'min'    上次玩到一半被瀏覽器收掉（記憶體不足）；之後都用最省的一級
+// 被收掉時一併取消高畫質（不會被它蓋回更耗記憶體的一級）；玩家之後自己再打開高畫質，才把「被收掉」的紀錄清掉。
+// 換畫質要重新載入頁面：重新載入前記一筆 sessionStorage，載入後直接接續存檔（main.js）。
+const QUALITY_KEY = 'decision-city-quality-v1';
+const TIER_KEY = 'decision-city-memtier-v1';
+const RESUME_KEY = 'decision-city-resume-after-reload';
+
+function local() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** 目前是不是高畫質：網址 ?memTier= 優先（量測與除錯用），其次是玩家的選擇。 */
+export function highQuality() {
+  try {
+    const forced = new URLSearchParams(window.location.search).get('memTier');
+    if (forced) return forced === 'high';
+    return local()?.getItem(QUALITY_KEY) === 'high';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 引擎載入前決定分級：回傳要設給 globalThis.DC_MEM_TIER 的值（null＝照裝置條件）。
+ * killed：上一次是在前景被瀏覽器收掉的（assets.memory.killedLastTime）。
+ */
+export function chooseMemTier({ killed = false } = {}) {
+  const store = local();
+  if (!store) return null;
+  try {
+    if (killed) {
+      store.setItem(TIER_KEY, 'min');
+      store.removeItem(QUALITY_KEY);
+    }
+    if (store.getItem(QUALITY_KEY) === 'high') return 'high';
+    if (store.getItem(TIER_KEY) === 'min') return 'min';
+  } catch {
+    /* 私密模式等存不了：照裝置條件決定 */
+  }
+  return null;
+}
+
+/** 切換高畫質：記住選擇、拿掉網址上的 memTier（不然會蓋過選擇）、記下「載入後接續存檔」，重新載入。 */
+export function switchQuality(high) {
+  let saved = false;
+  try {
+    const store = local();
+    if (high) {
+      store.setItem(QUALITY_KEY, 'high');
+      store.removeItem(TIER_KEY); // 玩家自己再打開：不再沿用「被收掉過」的最省一級
+    } else store.removeItem(QUALITY_KEY);
+    saved = true;
+  } catch {
+    /* 存不了：改用網址參數帶過去 */
+  }
+  try {
+    window.sessionStorage.setItem(RESUME_KEY, '1');
+  } catch {
+    /* 存不了就回標題 */
+  }
+  const url = new URL(window.location.href);
+  url.searchParams.delete('memTier');
+  if (!saved && high) url.searchParams.set('memTier', 'high');
+  window.location.assign(url.toString());
+}
+
+/** 這次載入是不是換畫質造成的（讀過就清掉）。 */
+export function takeResumeAfterReload() {
+  try {
+    const flag = window.sessionStorage.getItem(RESUME_KEY) === '1';
+    window.sessionStorage.removeItem(RESUME_KEY);
+    return flag;
+  } catch {
+    return false;
+  }
 }

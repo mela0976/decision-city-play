@@ -1,14 +1,18 @@
-import {byId,civicWalkway,metersPerUnit as unit,random,roadAt,roads,toWorld,worldContact} from './world.mjs?v=3501bbea';
-import {obstructsEntrance} from './actor-entrances.mjs?v=3501bbea';
-import {occupancy} from './collision.mjs?v=3501bbea';
-import {riversideCycleways} from './3d/terrain.js?v=3501bbea';
+import {byId,civicWalkway,metersPerUnit as unit,random,roadAt,roads,toWorld,worldContact,worldSignature} from './world.mjs?v=13a65466';
+import {decisions,signature} from './data/baked.mjs?v=13a65466'; // R2 boot
+import {obstructsEntrance} from './actor-entrances.mjs?v=13a65466';
+import {occupancy} from './collision.mjs?v=13a65466';
+import {riversideCycleways} from './3d/terrain.js?v=13a65466';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)*unit;
 
 // The angled racks use the same parked bodies for drawing, collision and impact removal.
 export function alleyParking(fixtures){
-  const occupied=occupancy(),result=[];
-  for(const prop of fixtures)occupied.put(prop,prop.r,'static');
+  // R2 boot：每個車位要和全城五萬多個固定物比對放不放得下。有烘焙資料時照順序讀答案，
+  // 也就不必先把所有固定物放進佔位格（那一步就要十幾毫秒）。
+  const decide=decisions('alleyParking',signature().text(worldSignature).add(fixtures.length).done());
+  const occupied=decide.replay?null:occupancy(),result=[];
+  if(occupied)for(const prop of fixtures)occupied.put(prop,prop.r,'static');
   for(const [index,[ax,ay,bx,by,width,edge]] of roads.entries()){
     if(!/^吳興街.*[巷弄]/.test(edge.way.name)||edge.way.layer!==0)continue;
     const length=edge.d*unit,ux=(bx-ax)/edge.d,uy=(by-ay)/edge.d;
@@ -19,12 +23,13 @@ export function alleyParking(fixtures){
       const x=ax+(ux*along-uy*setback)/unit,y=ay+(uy*along+ux*setback)/unit;
       const heading=Math.atan2(uy,ux)+side*(1.01+random(seed+2)*.22);
       const body={type:'parked',alley:true,x,y,heading,r:.98/unit,width:.40/unit,look:seed};
-      if(worldContact(x,y,body.r,body.width,heading)||occupied.hit(x,y,body.r,body)||
-        roadAt(x,y,-.15/unit)||obstructsEntrance(x,y,Math.hypot(body.r,body.width)))continue;
-      occupied.put(body,body.r,'static');
+      if(decide.replay?decide.take():decide.put(Boolean(worldContact(x,y,body.r,body.width,heading))||Boolean(occupied.hit(x,y,body.r,body))||
+        roadAt(x,y,-.15/unit)||obstructsEntrance(x,y,Math.hypot(body.r,body.width))))continue;
+      if(occupied)occupied.put(body,body.r,'static');
       result.push(body);
     }
   }
+  decide.end();
   return result;
 }
 

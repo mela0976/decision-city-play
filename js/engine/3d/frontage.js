@@ -1,16 +1,19 @@
-import {placeVenueFront} from './venue-fronts.js?v=3501bbea'; // A27
-import {courtPlanters,courtPoint,entranceHeaders} from '../entry-courts.mjs?v=3501bbea'; // A23 night: visible entrances
-import {placeTree} from './vegetation.js?v=3501bbea';
-import {placeOfficeReception} from './office-door.js?v=3501bbea'; // A23 landmarks2
-import {surfaceAt} from '../sidewalks.mjs?v=3501bbea';
-import {placeStudioEntrance} from './songshan-heritage.js?v=3501bbea'; // A23 landmarks2
-import {inBuilding,roadAt,toWorld,metersPerUnit as unit} from '../world.mjs?v=3501bbea';
+import {placeVenueFront} from './venue-fronts.js?v=13a65466'; // A27
+import {courtPlanters,courtPoint,entranceHeaders} from '../entry-courts.mjs?v=13a65466'; // A23 night: visible entrances
+import {placeTree} from './vegetation.js?v=13a65466';
+import {placeOfficeReception} from './office-door.js?v=13a65466'; // A23 landmarks2
+import {surfaceAt} from '../sidewalks.mjs?v=13a65466';
+import {placeStudioEntrance} from './songshan-heritage.js?v=13a65466'; // A23 landmarks2
+import {inBuilding,roadAt,toWorld,metersPerUnit as unit} from '../world.mjs?v=13a65466';
 // Facades are visual detail only. OSM remains authoritative for building collisions.
 const shops=['牛肉麵','茶飲','五金','藥局','早餐','鐘錶','機車行','便當','自助洗衣','文具'];
 const plates=['#426352','#963f37','#76513b','#36556b','#a57a39'];
 const shutters=['#777e79','#a19b8b','#77868c'];
 
-export function placeFrontage(b,a,c,face,{instance,sign,managed=false}) {
+// R2 boot：decide 是 addBuildings 開的決定串流（js/engine/data/baked.mjs）：每個柱子、鐵捲門、冷氣架都要查
+// 「有沒有塞進隔壁建物、有沒有壓到車道」（一件六個取樣點），全城二十多萬件。有烘焙資料時照順序讀答案，不查。
+const live={replay:false,put:v=>v};
+export function placeFrontage(b,a,c,face,{instance,sign,managed=false,decide=live}) {
   const length=a.distanceTo(c);
   if(length<4.5)return;
   const dx=(c.x-a.x)/length,dz=(c.y-a.y)/length,angle=-Math.atan2(dz,dx);
@@ -18,11 +21,12 @@ export function placeFrontage(b,a,c,face,{instance,sign,managed=false}) {
   const at=(t,out)=>[a.x+t*dx+nx*out,a.y+t*dz+nz*out];
   function box(kind,t,y,out,w,h,d,color){
     const [x,z]=at(t,out);
-    if(out>.18&&inBuilding(x/unit,z/unit))return;
-    if(y-h/2<4.3&&[t-w/2,t,t+w/2].some(along=>[out-d/2,out+d/2].some(depth=>{
-      const [px,pz]=at(along,depth);
-      return roadAt(px/unit,pz/unit);
-    })))return;
+    const inner=out>.18,low=y-h/2<4.3;
+    if((inner||low)&&(decide.replay?decide.take():decide.put((inner&&inBuilding(x/unit,z/unit))||
+      (low&&[t-w/2,t,t+w/2].some(along=>[out-d/2,out+d/2].some(depth=>{
+        const [px,pz]=at(along,depth);
+        return roadAt(px/unit,pz/unit);
+      }))))))return;
     instance(kind,'box',color,x,y,z,w,h,d,angle);
   }
   const step=length/(Math.max(2,Math.round(length/3.1)));
@@ -65,7 +69,7 @@ export function placeFrontage(b,a,c,face,{instance,sign,managed=false}) {
     const out=.91,offset=out+width*.26;
     const t=length*(.42+(k%5)*.086),y=3.36+height/2;
     const [x,z]=at(t,offset);
-    if(inBuilding(x/unit,z/unit))return;
+    if(decide.replay?decide.take():decide.put(inBuilding(x/unit,z/unit)))return;
     box('metal',t,y,offset,.148,height+.10,width+.08,'#4f5149');
     box('metal',t,y+height*.32,out*.51,.074,.074,out,'#55534d');
     const style=k%5===0?'led':'acrylic';

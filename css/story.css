@@ -24,7 +24,6 @@
   background-color: rgb(10 13 18 / 0.92);
   background-image: var(--tex-tile);
   background-size: var(--tex-tile-size);
-  backdrop-filter: blur(14px);
   overflow: hidden;
   box-shadow: 0 18px 60px rgb(0 0 0 / 0.55);
 }
@@ -52,17 +51,7 @@
 }
 
 .phone-who span {
-  font-size: 0.82rem;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.phone-app {
-  margin-inline-start: auto;
-  font-size: 0.82rem;
-  letter-spacing: 0.3em;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 
@@ -99,7 +88,7 @@
 }
 
 .msg-read {
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 
@@ -289,7 +278,7 @@
 }
 
 .post-meta {
-  font-size: 0.86rem;
+  font-size: var(--fs-sm);
 }
 
 .post-meta--chip {
@@ -346,7 +335,7 @@
 .live-badge {
   padding: 0 0.5rem;
   border-radius: 2px;
-  background: var(--red);
+  background: var(--red-solid);
   color: #fff;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -416,7 +405,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4em;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
 }
 
 .dash-rec::before {
@@ -424,7 +413,7 @@
   inline-size: 0.6em;
   block-size: 0.6em;
   border-radius: 50%;
-  background: var(--red);
+  background: var(--red-solid);
 }
 
 .dash-speed {
@@ -481,6 +470,7 @@
   display: block;
   block-size: 100%;
   background: #fff;
+  transform-origin: 0 50%;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -489,13 +479,14 @@
   }
 }
 
+/* 進度條用縮放長出來（只動合成層）；以前動的是寬度，每一格都要重排版面 */
 @keyframes bar-fill {
   from {
-    inline-size: 0;
+    scale: 0 1;
   }
 
   to {
-    inline-size: 100%;
+    scale: 1 1;
   }
 }
 
@@ -541,6 +532,7 @@
   block-size: 100%;
   inline-size: 100%;
   background: #fff;
+  transform-origin: 0 50%;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -566,7 +558,7 @@
 }
 
 .forum-meta {
-  font-size: 0.86rem;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 
@@ -617,7 +609,7 @@
 }
 
 .chatlog-head span {
-  font-size: 0.86rem;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 
@@ -650,7 +642,7 @@
 
 .bubble b {
   display: block;
-  font-size: 0.82rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--muted);
 }
@@ -687,7 +679,7 @@
 
 .meeting-head span {
   font-family: var(--mono);
-  font-size: 0.86rem;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 
@@ -723,7 +715,7 @@
 }
 
 .meeting-muted small {
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
 }
 
 .meeting-caption {
@@ -869,8 +861,7 @@
   display: grid;
   place-items: center;
   padding: calc(var(--bar-t) + 0.6rem) max(var(--edge), 4vw) calc(var(--bar-b) + 0.6rem);
-  background: rgb(3 5 8 / 0.5);
-  backdrop-filter: blur(4px);
+  background: rgb(3 5 8 / 0.62); /* 整個畫面壓暗；不做全螢幕的背景模糊（劇照在動，整面每格都要重算） */
 }
 
 .slide-slip {
@@ -933,7 +924,7 @@
   padding: 0.4rem 0.9rem;
   border: 1px solid var(--line);
   background: rgb(5 8 12 / 0.82);
-  backdrop-filter: blur(8px);
+  backdrop-filter: var(--glass);
   font-size: 1rem;
   line-height: 1.5;
   text-align: start;
@@ -942,7 +933,7 @@
 .fx-caption b {
   padding: 0 0.6em;
   border-radius: 2px;
-  background: var(--red);
+  background: var(--red-solid);
   color: #fff;
   letter-spacing: 0.1em;
   white-space: nowrap;
@@ -1121,7 +1112,7 @@
 .fx-flags-row i {
   inline-size: clamp(1.4rem, 4vw, 2.2rem);
   block-size: clamp(2rem, 5.6vw, 3.1rem);
-  background: var(--red);
+  background: var(--red-solid);
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 
@@ -1171,7 +1162,7 @@
 }
 
 .fx-call-card small {
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 
@@ -1216,7 +1207,7 @@
 }
 
 .fx-call-no {
-  background: var(--red);
+  background: var(--red-solid);
   rotate: 135deg;
 }
 
@@ -1247,7 +1238,7 @@
 
 .fx-notice-card small {
   display: block;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   letter-spacing: 0.3em;
   color: var(--muted);
 }
@@ -1270,7 +1261,7 @@
 }
 
 /* 選單開著時，還在動的效果都停住 */
-body:has(dialog[open]) :is(.fx-marquee-track, .fx-rain, .fx-call-ring, .live-hearts i) {
+body[data-sheet] :is(.fx-marquee-track, .fx-rain, .fx-call-ring, .live-hearts i) {
   animation-play-state: paused;
 }
 
@@ -1367,7 +1358,7 @@ body:has(dialog[open]) :is(.fx-marquee-track, .fx-rain, .fx-call-ring, .live-hea
 
 .voice-len {
   font-family: var(--mono);
-  font-size: 0.86rem;
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1383,7 +1374,7 @@ body:has(dialog[open]) :is(.fx-marquee-track, .fx-rain, .fx-call-ring, .live-hea
   }
 }
 
-body:has(dialog[open]) .voice-wave i {
+body[data-sheet] .voice-wave i {
   animation-play-state: paused;
 }
 
@@ -1478,4 +1469,26 @@ body:has(dialog[open]) .voice-wave i {
   .post[data-format="forum"] .forum-image {
     display: none;
   }
+}
+
+/* 手機與平板：貼文後面那張鋪滿畫面的圖不做 26px 的模糊（整個畫面大小的模糊每換一則貼文就重算一次），只壓暗 */
+@media (pointer: coarse), (max-width: 1100px) {
+  .feed-backdrop img {
+    filter: brightness(0.3) saturate(1.1);
+  }
+}
+
+/* 第四輪記憶體：電腦預設畫質（.lean，見 base.css）同手機 */
+:root.lean .feed-backdrop img {
+  filter: brightness(0.3) saturate(1.1);
+}
+
+/* 語音訊息是可以點的：滑鼠移上去紙面亮一點、透出一圈光 */
+.voice-msg {
+  transition: background-color 0.15s, box-shadow 0.15s;
+}
+
+.voice-msg:hover {
+  background: #fffdf4;
+  box-shadow: 0 0 14px rgb(255 244 214 / 0.4);
 }

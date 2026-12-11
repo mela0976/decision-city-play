@@ -1,17 +1,9 @@
-import {carRoute,carParking} from './drive-car.mjs?v=3501bbea'; // A26
-import {crossingForNode,gateAhead,waitSeconds,junctionById} from './street-crossings.mjs?v=3501bbea'; // A24
-import {curbContact} from './sidewalks.mjs?v=3501bbea';
-import {blocked,roadNodes,roadOptions,nearestOnRoad,metersPerUnit,worldContact} from './world.mjs?v=3501bbea';
+import {carRoute,carParking} from './drive-car.mjs?v=13a65466'; // A26
+import {crossingForNode,gateAhead,junctionById} from './street-crossings.mjs?v=13a65466'; // A24
+import {curbContact} from './sidewalks.mjs?v=13a65466';
+import {blocked,roadNodes,roadOptions,nearestOnRoad,metersPerUnit,worldContact} from './world.mjs?v=13a65466';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const drivable=new Map(),edgeSignals=new Map();
-function laneGate(key,a,b,edge){
-  if(!edgeSignals.has(key)){
-    const lane=rightLane(a,b,edge.w);
-    edgeSignals.set(key,gateAhead({x:a.x+lane.x,y:a.y+lane.y},
-      (b.x-a.x)/edge.d,(b.y-a.y)/edge.d,edge.d*metersPerUnit,1.03));
-  }
-  return edgeSignals.get(key);
-}
+const drivable=new Map();
 export function clearPath(a,b) {
   const n=Math.max(1,Math.ceil(distance(a,b)/3.8));
   for(let i=0;i<=n;i++){
@@ -80,6 +72,48 @@ export function aroundObstacle(a,b,test=clearPath,foot=false){ // A27 sub-metre 
   return path;
 }
 
+// 自動前往的步行段（走到上車點、下車走到門口）要走的路：繞開建築與固定物的格狀最短路徑，再拉直。
+// 原本是朝目標直線走，被建築擋住就停 2 秒再整個人換位到目標（汽車的上車點、停車點離門口 35–108 公尺，等於瞬間移動）。
+// solid(x,y)：行人站在這裡會不會碰到固定障礙。找不到路回傳 null（呼叫端退回原本的直線走法）。
+// open(p,q)：選填，改用「從 p 直線到 q 過不過得去」的判斷（機車車身要看行進方向，見 clearCurbs），這時不用 solid。
+export function walkRoute(a,b,solid,{cell=1.2/metersPerUnit,margin=70/metersPerUnit,limit=30000,open:custom}={}){
+  const open=custom??((p,q)=>{
+    const n=Math.max(1,Math.ceil(distance(p,q)/3));
+    for(let i=1;i<=n;i++)if(solid(p.x+(q.x-p.x)*i/n,p.y+(q.y-p.y)*i/n))return false;
+    return true;
+  });
+  if(open(a,b))return [b];
+  const x0=Math.min(a.x,b.x)-margin,x1=Math.max(a.x,b.x)+margin,y0=Math.min(a.y,b.y)-margin,y1=Math.max(a.y,b.y)+margin;
+  const queue=heap(),seen=new Map();
+  queue.push({x:a.x,y:a.y,i:0,j:0,g:0,cost:distance(a,b),from:null});seen.set('0,0',0);
+  let end=null;
+  for(let n=0;n<limit;n++){
+    const item=queue.pop();
+    if(!item)break;
+    if(item.g>(seen.get(item.i+','+item.j)??Infinity))continue;
+    if(distance(item,b)<cell*1.6&&open(item,b)){end=item;break;}
+    for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+      const i=item.i+di,j=item.j+dj,x=a.x+i*cell,y=a.y+j*cell,k=i+','+j;
+      const g=item.g+Math.hypot(di,dj)*cell;
+      if(x<x0||x>x1||y<y0||y>y1||g>=(seen.get(k)??Infinity)||!open(item,{x,y}))continue;
+      seen.set(k,g);
+      queue.push({x,y,i,j,g,cost:g+distance({x,y},b)*1.1,from:item});
+    }
+  }
+  if(!end)return null;
+  const cells=[];
+  for(let p=end;p;p=p.from)cells.unshift({x:p.x,y:p.y});
+  cells.push(b);
+  // 拉直：從目前的點往後找還能直線走到的最遠一點
+  const path=[];
+  for(let i=0;i<cells.length-1;){
+    let j=i+1;
+    while(j+1<cells.length&&open(cells[i],cells[j+1]))j++;
+    path.push(cells[j]);i=j;
+  }
+  return path;
+}
+
 export function rightLane(a,b,width,scooter=true) {
   const len=distance(a,b);
   let offset=Math.min((scooter?2.3:1.45)/metersPerUnit,width*.27);
@@ -104,7 +138,10 @@ function findRide(origin,target,avoid=[],timing,turns=Boolean(timing),car=Boolea
   for(const p of from.filter(eligible))for(const e of endpoints(p,true)){
     const first=clearConnector(origin,p),second=first&&clearConnector(p,e.end);
     if(!second)continue;
-    const cost=rideLength(origin,[...first,...second])+p.d*.25+hazard(origin,p)+hazard(p,e.end);
+    // 找「不必待轉」的替代路線時，出發接線（格狀路徑，不看行車方向、常貼著路緣）超過 40 公尺的部分加倍計：
+    // 不然會為了躲一次待轉，從門口逆著單行道貼路緣走一百多公尺，一路擦路緣反而更慢
+    const lead=timing?.turnCost?Math.max(0,rideLength(origin,first)-40/metersPerUnit)*2:0;
+    const cost=rideLength(origin,[...first,...second])+p.d*.25+hazard(origin,p)+hazard(p,e.end)+lead;
     if(cost>=(records.get(e.end.index)?.cost??Infinity))continue;
     const entry={index:e.end.index,cost,from:null,point:p,lane:e.lane,connector:[...first,...second]};
     records.set(entry.index,entry);open.push(entry);
@@ -115,8 +152,6 @@ function findRide(origin,target,avoid=[],timing,turns=Boolean(timing),car=Boolea
     const cost=rideLength(e.end,[...first,...second])+p.d*.25;
     if(cost<(finish.get(e.end.index)?.cost??Infinity))finish.set(e.end.index,{...e,point:p,cost,connector:[...first,...second]});
   }
-  // A24 compare junction waiting time and travel time in the same cost units.
-  const speed=timing?.cruise;
   let winner,last,min=Infinity,entry;
   while((entry=open.pop())) {
     if(entry.cost>=min)break;
@@ -132,22 +167,23 @@ function findRide(origin,target,avoid=[],timing,turns=Boolean(timing),car=Boolea
       if(!link)continue;
       const caution=avoid.some(q=>nearestOnRoad(q.x,q.y,[a.x,a.y,b.x,b.y]).d<75);
       let cost=entry.cost+rideLength(a,link)+(caution?1400:0);
-      if(timing){
-        const gate=laneGate(k,a,b,edge);
-        if(gate){
-          const arrival=timing.clock+(entry.cost+gate.distance/metersPerUnit)/speed;
-          const wait=waitSeconds(gate.j,gate.a.group,arrival,timing.hour);
-          cost+=speed*(timing.quiet?gate.j.cycle*.6:wait);
-        }
+      // 兩段式左轉要在待轉格等對向綠燈（至少黃燈加全紅 5 秒）：換算成距離計入，繞一小段就能避開時改走別條。
+      // 路口常由好幾個節點合併：進路口時記下進來的方向（arm），一路帶到離開路口的那一段再判斷是不是左轉
+      let arm=null;
+      if(timing?.turnCost){
         const junction=crossingForNode.get(a.index);
-        if(timing.quiet&&junction&&junction!==crossingForNode.get(edge.to))cost+=speed*junction.cycle*.25;
-        const approach=junction?.twoStage&&junction.approaches.find(arm=>arm.from===a.index&&arm.to===entry.from?.index);
-        if(approach&&(b.x-a.x)*approach.dy-(b.y-a.y)*approach.dx<-.45*edge.d){
-          cost+=speed*waitSeconds(junction,!approach.group,timing.clock+entry.cost/speed,timing.hour);
+        if(junction?.twoStage){
+          arm=entry.arm?.j===junction?entry.arm:null;
+          const found=!arm&&junction.approaches.find(x=>x.from===a.index&&x.to===entry.from?.index&&x.reverse&&x.turnBox);
+          if(found)arm={j:junction,dx:found.dx,dy:found.dy};
+          if(arm&&crossingForNode.get(edge.to)!==junction){
+            if((b.x-a.x)*arm.dy-(b.y-a.y)*arm.dx<-.45*edge.d)cost+=timing.turnCost;
+            arm=null;
+          }
         }
       }
       if(cost>=(records.get(edge.to)?.cost??Infinity))continue;
-      const next={index:edge.to,cost,from:entry,lane:rightLane(a,b,edge.w),link};
+      const next={index:edge.to,cost,from:entry,lane:rightLane(a,b,edge.w),link,arm};
       records.set(next.index,next);open.push(next);
     }
   }
@@ -170,6 +206,10 @@ function findRide(origin,target,avoid=[],timing,turns=Boolean(timing),car=Boolea
       // 機車：OSM 路寬常比實際路緣間距寬，靠右偏移後整段車身可能壓到路緣或建築；放不下就減半，再不行就走中心線
       for(const scale of car?[1]:[1,.5]){
         const candidate=add(center,{x:lane.x*scale,y:lane.y*scale});
+        // 機車在轉角點會從進來的方向轉成出去的方向：兩個方向的車身也都要放得下（原本只看前後兩點連線的方向，
+        // 貼著建築角或路緣的轉角點一轉向就卡住，要等脫困機制繞開）
+        const turned=h=>worldContact(candidate.x,candidate.y,1.03/metersPerUnit,.37/metersPerUnit,h)||curbContact(candidate.x,candidate.y,1.03/metersPerUnit,.37/metersPerUnit,h);
+        if(!car&&(turned(Math.atan2(candidate.y-previous.y,candidate.x-previous.x))||turned(Math.atan2(next.y-candidate.y,next.x-candidate.x))))continue;
         if(!worldContact(candidate.x,candidate.y,1.03/metersPerUnit,.37/metersPerUnit,orientation)&&
           (car||!curbContact(candidate.x,candidate.y,1.03/metersPerUnit,.37/metersPerUnit,orientation)&&bodyFree(previous,candidate,2/metersPerUnit))&&
           clearPath(previous,candidate)&&clearPath(candidate,next)){point=candidate;break;}
@@ -191,7 +231,7 @@ function findRide(origin,target,avoid=[],timing,turns=Boolean(timing),car=Boolea
     route.push({x:point.x,y:point.y});
     previous=point;
   }
-  return car?route:pullTight(origin,route);
+  return car?route:clearCurbs(origin,pullTight(origin,route),target);
 
 }
 // 出發／抵達接線與繞障礙用的格狀路徑（aroundObstacle，每格 14 單位、可走對角）會在路口切成 45 度斜角，
@@ -221,6 +261,42 @@ function snapGrid(route){
     return p;
   });
 }
+// 路線修補：機車路線上還會擦到路緣或建築的路段，改成一條車身放得下的路。
+// 出發接線是不看路緣的格狀路徑（aroundObstacle 只避開建築），常斜切過人行道的角落：車一上路就頂住路緣，
+// 要等轉折點、繞行、重新規劃一樣樣試過才脫身（捷運站 (1536,1761)、資料中心 (1563–1567,2557–2563)、廟口 (2730,2292)，
+// 量測見 tests/evidence/engine/route-curb-scan.mjs）。這裡逐段用實際車身（長 2.06、寬 0.74 公尺，車頭朝行進方向）檢查，
+// 擦到的那一串路段——從它前面最後一個乾淨的點，到它後面第一個「接下來那一段也乾淨」的點——用車身（多留 0.15 公尺）重新找一條路換掉。
+// 離終點 15 公尺內不修：終點常在人行道或廣場上，那裡本來就是騎到路緣停車、下車用走的。找不到路就維持原樣。
+const repairs=new Map();
+function clearCurbs(origin,route,target){
+  const half=1.03/metersPerUnit,wide=.37/metersPerUnit;
+  const scrapes=(a,b)=>{
+    const len=distance(a,b),heading=Math.atan2(b.y-a.y,b.x-a.x);
+    for(let d=0;d<=len;d+=2){
+      const x=a.x+(b.x-a.x)*d/Math.max(len,1e-6),y=a.y+(b.y-a.y)*d/Math.max(len,1e-6);
+      if(curbContact(x,y,half,wide,heading)||worldContact(x,y,half,wide,heading))return true;
+    }
+    return false;
+  };
+  const far=p=>distance(p,target)>15/metersPerUnit;
+  const points=[origin,...route];
+  for(let i=1;i<points.length;i++){
+    if(!far(points[i])||!scrapes(points[i-1],points[i]))continue;
+    let end=i;
+    while(end<points.length-1&&scrapes(points[end],points[end+1]))end++;
+    if(end>=points.length-1||!far(points[end])||points.slice(i,end).some(p=>p.turnSignal)){i=end;continue;} // 一路擦到終點：留給抵達時的停車
+    const a=points[i-1],b=points[end],key=[a.x,a.y,b.x,b.y].map(v=>v.toFixed(1)).join(',');
+    if(!repairs.has(key)){
+      if(repairs.size>300)repairs.clear();
+      repairs.set(key,walkRoute(a,b,null,{cell:1/metersPerUnit,margin:18/metersPerUnit,limit:3000,open:(p,q)=>bodyFree(p,q)}));
+    }
+    const path=repairs.get(key);
+    if(!path){i=end;continue;}
+    points.splice(i,end-i+1,...path.map(p=>p===b?b:{x:p.x,y:p.y}));
+    i+=path.length-1;
+  }
+  return points.slice(1);
+}
 function pullTight(origin,input){
   const route=snapGrid(input),out=[];
   let anchor=origin;
@@ -232,14 +308,95 @@ function pullTight(origin,input){
   }
   return out;
 }
+// ───────── 自動前往的配速（2026-12-08：關卡與關卡之間 20–30 秒抵達）─────────
+// 改前的量測（tests/evidence/engine/leg-times/before-*.json）：一天路線的 15 段，最短路線 0.4–3.5 公里、路上 1–19 個號誌，
+// 自動前往 42–240 秒。時間不是花在車速（巡航早就是每秒 30–140 公尺），而是號誌：30 秒週期、每個方向只有 10 秒綠燈，
+// 把巡航速度從每秒 60 公尺提到 150 公尺，估時幾乎不變（都是 80–150 秒）。所以改成三件事一起做：
+//   1. 配速：整趟（上車、騎乘、下車走到門口）以 autoRideTargetSeconds 為目標，騎乘段依「還剩多遠、還剩幾秒」隨時重算巡航速度；
+//   2. 綠燈帶（requestGreen）：路線上幾秒內會到的號誌，提前排成到的時候是綠燈。自動前往遇到紅燈一樣停，只是很少遇到；
+//   3. 走最短路線，不再為了躲號誌繞遠路（原本會繞到 2.5 倍長）。
+// 第二輪（2026-12-09）：驗收條件收緊成「每一趟都在 20.0–30.0 秒內、沒有瞬間移位」。第一輪剩下的超時趟次，時間都不是花在配速，
+// 而是卡住（改後的完整矩陣在 tests/evidence/engine/leg-times/r2-*.json，重跑：node tests/evidence/engine/leg-matrix.mjs --assert）：
+//   · 超車路線疊在上一次超車的輔助點後面，接起來的那一段沒檢查車身，頂住路緣 4 秒（simulation.js 的超車段落已修）；
+//   · 出發接線斜切過人行道角落（本檔 clearCurbs：規劃完逐段用車身檢查、擦到的路段重找）；
+//   · 巷子裡被車擋住沒有退路，等 7 秒後被「脫困移位」往前換位（simulation.js 的 squeezePast：從旁邊擠過去）；
+//   · 耽擱之後只補到 1.5 倍巡航，補不回來（下面的 autoRideGraceSeconds：硬期限）。
+// 第三輪（2026-12-10）：使用者要求「15 秒內換下一關」，驗收範圍改成每一趟 10.0–15.0 秒（autoRideWindow，測試也讀這個）。
+// 目標 23.5 → 12 秒、配速上限每秒 300 → 800 公尺（最長約 3.6 公里直線路程、實際 4.1 公里的夜市→龍山寺要用到）、步行段約 2.5 秒走完、待轉最多等 2 秒（requestGreen 的 hurry）。
+// 量測在 tests/evidence/engine/leg-times/r9-*.json
+export const autoRideWindow={min:10,max:15};
+export const autoRideTargetSeconds=12; // 整趟的目標秒數；被車流擋住只會更慢不會更快，所以訂在 10–15 的前半
+// 硬期限的寬限：被車流、紅燈耽擱之後，平常最多補到原訂巡航的 1.5 倍；這樣還是會比目標晚這麼多秒以上時，
+// 再把巡航上限放寬到剛好趕得上「目標＋寬限」（最高仍是 autoRideTopSpeed）。目標 12＋寬限 1.5＝13.5 秒，離 15 秒還有 1.5 秒給收尾與步行的誤差
+export const autoRideGraceSeconds=1.5;
+export const autoRideTopSpeed=800/metersPerUnit; // 配速上限：最長的路線（約 4 公里）也排得進目標秒數
+// 自動前往的步行段（走到車道上車、下車走到門口）用小跑步：每秒 3 公尺，一般步行是 1.39。
+// 汽車開不進巷子的地點（百貨、攝影棚、公司）上車點、停車點離門口 75–108 公尺，走 3 m/s 要半分鐘：
+// 12 公尺以上的步行段加快到約 4 秒走完（原本最快每秒 12 公尺）。
+// 第三輪（2026-12-10）：小跑步改成每秒 5 公尺。早餐店門口到機車只有 7 公尺，但要繞過桌椅走 13 公尺，用 3 m/s 走了 4.5 秒
+export const autoWalkSpeed=5/metersPerUnit;
+// 第二輪（2026-12-09）：48 公尺以上的步行段上限提高到每秒 18 公尺（72 公尺以上才會用到）。
+// 攝影棚、百貨的上車點離門口 94–113 公尺，用每秒 12 公尺要走 7.8–9.4 秒，兩頭一加就 17 秒，
+// 車再快（上限每秒 300 公尺）整趟也要 25–29 秒，貼著 30 秒的上限
+// 第三輪（2026-12-10）：整趟只剩 10–15 秒，步行段改成約 2.5 秒走完（12.5 公尺以下是每秒 5 公尺），上限每秒 45 公尺
+export const autoWalkPace=length=>Math.min(45/metersPerUnit,Math.max(autoWalkSpeed,length/2.5));
+export const autoWalkSeconds=length=>length/autoWalkPace(length);
+export const turnBoxSeconds=2.5; // 兩段式左轉在待轉格等的時間：自動前往直接讓對向進全紅（requestGreen 的 hurry），等全紅 2 秒再加起步
+// 速度越快加減速越大：不管巡航多快，起步到巡航約 1.2 秒、巡航到慢行約 1.4 秒再接一小段緩停，不會整趟都在加速
+const rampUp=1.2,rampDown=1.4,settleRate=2.2;
+export const rideAccel=(cruise,floor)=>Math.max(floor,cruise/rampUp);
+export const rideBrake=cruise=>Math.max(7/metersPerUnit,cruise/rampDown);
+export const rideCrawl=base=>Math.max(base*.45,4.5/metersPerUnit); // 最後幾公尺的慢行速度；阿嬤的代步車極速只有每秒 5 公尺，慢行不低於 4.5
+// 抵達前的減速收尾：離終點 remaining 時最快能多快。先等減速，最後一段速度正比於剩餘距離（越近越慢，不急煞），最慢 crawl。
+export function arrivalLimit(remaining,cruise,base){
+  return Math.max(rideCrawl(base),Math.min(Math.sqrt(2*rideBrake(cruise)*remaining),settleRate*remaining));
+}
+// 收尾那一段的距離與時間（配速要先扣掉）
+function arrivalPhase(cruise,base){
+  const crawl=rideCrawl(base),brake=rideBrake(cruise);
+  if(cruise<=crawl)return {d:0,t:0};
+  const knee=Math.min(cruise,brake*2/settleRate); // 等減速曲線與正比曲線的交點速度
+  const d=(cruise*cruise-knee*knee)/(2*brake)+knee/settleRate;
+  const t=(cruise-knee)/brake+Math.log(Math.max(1,knee/crawl))/settleRate+1/settleRate;
+  return {d,t};
+}
+// 以 cruise 巡航，從現在的速度 speed 出發，走完 remaining 要幾秒（含起步與收尾）
+export function rideSeconds(remaining,cruise,base,speed=0,accelFloor=12/metersPerUnit){
+  const accel=rideAccel(cruise,accelFloor),end=arrivalPhase(cruise,base);
+  const tUp=Math.max(0,cruise-speed)/accel,dUp=(Math.min(speed,cruise)+cruise)/2*tUp;
+  if(dUp+end.d>=remaining)return (tUp+end.t)*Math.sqrt(remaining/Math.max(dUp+end.d,1e-6));
+  return tUp+end.t+(remaining-dUp-end.d)/cruise;
+}
+// 要在 seconds 秒內走完 remaining，巡航要多快：不低於平常的車速 base（短路段就提早到），不高於 autoRideTopSpeed
+export function paceFor(remaining,seconds,base,speed=0,accelFloor=12/metersPerUnit){
+  if(rideSeconds(remaining,base,base,speed,accelFloor)<=seconds)return base;
+  let low=base,high=autoRideTopSpeed;
+  if(rideSeconds(remaining,high,base,speed,accelFloor)>=seconds)return high;
+  for(let i=0;i<20;i++){
+    const mid=(low+high)/2;
+    if(rideSeconds(remaining,mid,base,speed,accelFloor)>seconds)low=mid;else high=mid;
+  }
+  return high;
+}
+// 整趟估時：walkSeconds 是上車前與下車後的步行，turns 是路線上的兩段式左轉次數
+export function quoteRide(length,base,{walkSeconds=0,turns=0,accelFloor=12/metersPerUnit}={}){
+  const budget=Math.max(4,autoRideTargetSeconds-walkSeconds-turns*turnBoxSeconds);
+  const cruise=paceFor(length,budget,base,0,accelFloor);
+  return {cruise,seconds:rideSeconds(length,cruise,base,0,accelFloor)+turns*turnBoxSeconds};
+}
+const quoted=(path,origin,timing,accelFloor)=>{
+  const length=rideLength(origin,path),turns=path.filter(p=>p.turnSignal).length;
+  const quote=quoteRide(length,timing.speed,{walkSeconds:timing.walkSeconds??6,turns,accelFloor});
+  return Object.assign(path,{cruise:quote.cruise,seconds:quote.seconds,signalCount:routeGates(origin,path).length,turns,reserve:0});
+};
 export function planRide(origin,target,avoid=[],timing){
-  if(timing?.car){ // A26 retain the same red-light timing and trip-duration contract.
-    const path=carRoute(origin,target,avoid,heap,endpoints);
+  if(timing?.car){ // A26 汽車走車道中線、不走 4 公尺以下的巷子；估時與配速和機車同一套
+    const path=carRoute(origin,target,avoid,heap,endpoints,false,timing.walk);
     if(path?.length){
       const start=path.mount??origin;
-      const usual=rideCruiseSpeed(rideLength(start,path),timing.speed);
-      const option=timedCruise(start,path,usual,timing.speed,timing.clock,timing.hour,0,8/metersPerUnit);
-      return Object.assign(path,{cruise:option.speed,usual,seconds:option.seconds+(path.mount?distance(origin,start)*metersPerUnit/1.39:0),signalCount:option.signals,reserve:option.reserve});
+      quoted(path,start,timing,8/metersPerUnit);
+      if(path.mount)path.seconds+=autoWalkSeconds(distance(origin,start));
+      return path;
     }
     // A26 an isolated departure can need the existing obstacle-recovery route.
     // Its endpoint must also be a motor lane wide enough for the car.
@@ -249,23 +406,16 @@ export function planRide(origin,target,avoid=[],timing){
   }
   const direct=findRide(origin,target,avoid,null,Boolean(timing),Boolean(timing?.car)); // A26
   if(!timing||!direct)return direct;
-  // Signals split short playable trips into green windows. Use the existing
-  // dynamic long-trip cruise budget to compare arrival through the road graph.
-  const base=rideCruiseSpeed(rideLength(origin,direct),timing.speed);
-  let best=null;
-  const candidates=[direct];
-  for(const [factor,quiet] of [[1,false],[1.5,false],[2,false],[1,true],[1.7,true]]){
-    const path=findRide(origin,target,avoid,{...timing,cruise:base*factor,quiet});
-    if(path)candidates.push(path);
-  }
-  for(const path of candidates){
-    const usual=rideCruiseSpeed(rideLength(origin,path),timing.speed);
-    const option=timedCruise(origin,path,usual,timing.speed,timing.clock,timing.hour);
-    if(!best||option.score<best.score)best={...option,path,usual};
-  }
-  if(!best)return null;
-  best.path.cruise=best.speed;best.path.seconds=best.seconds;best.path.signalCount=best.signals;best.path.usual=best.usual;best.path.reserve=best.reserve;
-  return best.path;
+  quoted(direct,origin,timing,(timing.car?8:12)/metersPerUnit);
+  if(!direct.turns)return direct;
+  // 最短路線上有兩段式左轉：和「把待轉的秒數（turnBoxSeconds）算進去」的路線比，取整趟比較快的
+  const cruise=direct.cruise;
+  const other=findRide(origin,target,avoid,{turnCost:cruise*turnBoxSeconds},true,Boolean(timing.car));
+  if(!other)return direct;
+  quoted(other,origin,timing,(timing.car?8:12)/metersPerUnit);
+  // 兩條路線都得在同一個目標秒數內到：比的是需要的巡航速度（越低越從容），差不多時走短的。
+  // 第三輪（2026-12-10）：整趟只有 12 秒，待轉一次就吃掉 2.5 秒；繞路要的巡航只要還在上限的八成內，就不待轉
+  return other.turns<direct.turns&&other.cruise<Math.max(direct.cruise*1.35,autoRideTopSpeed*.8)?other:direct;
 }
 export const trafficFlashing=hour=>hour!=null&&(hour>=23||hour<6);
 
@@ -276,70 +426,41 @@ export function trafficGreen(horizontal,time,x,y,hour) {
   return horizontal?phase<33:phase>=35&&phase<46;
 }
 
-// Leave headroom for easing into the destination and for dropped frames.
-export const autoRideCruiseSeconds=69;
-
 export const rideLength=(origin,route)=>route.reduce((sum,p,i)=>sum+distance(p,route[i-1]??origin),0);
-export const rideCruiseSpeed=(length,topSpeed)=>Math.max(topSpeed,length/autoRideCruiseSeconds);
-const destinationRate=.95;
-const minimumPace=.45;
-export const ridePace=(remaining,topSpeed,cruise)=>
-  Math.min(cruise,Math.max(topSpeed*minimumPace,remaining*destinationRate));
-
-export function estimateRideDuration(length,topSpeed,cruise=rideCruiseSpeed(length,topSpeed)){
-  const minimum=topSpeed*minimumPace;
-  const easingEnd=minimum/destinationRate,easingStart=cruise/destinationRate;
-  const minimumTime=Math.min(length,easingEnd)/minimum;
-  const easingTime=length>easingEnd?Math.log(Math.min(length,easingStart)/easingEnd)/destinationRate:0;
-  return minimumTime+easingTime+Math.max(0,length-easingStart)/cruise;
-}
 
 // Along-route distances let candidate speeds share the exact same stop-line tests.
-function routeGates(origin,path){
+export function routeGates(origin,path,reach=Infinity){
   let p=origin,along=0;
   const gates=[];
   for(const q of path){
+    if(along>reach)break;
     const length=distance(p,q);
-    if(length<.01)continue;
-    const ux=(q.x-p.x)/length,uy=(q.y-p.y)/length;
-    const gate=gateAhead(p,ux,uy,length*metersPerUnit,1.03);
-    if(gate)gates.push({j:gate.j,group:gate.a.group,along:along+gate.distance/metersPerUnit});
-    along+=length;
-    if(q.turnSignal)gates.push({j:junctionById.get(q.turnSignal),group:q.turnGroup,along});
+    if(length>=.01){
+      const ux=(q.x-p.x)/length,uy=(q.y-p.y)/length;
+      const gate=gateAhead(p,ux,uy,length*metersPerUnit,1.03);
+      if(gate)gates.push({j:gate.j,group:gate.a.group,along:along+gate.distance/metersPerUnit});
+      along+=length;
+    }
+    if(q.turnSignal)gates.push({j:junctionById.get(q.turnSignal),group:q.turnGroup,along,box:true}); // 已經停在待轉格上（距離 0）也要算
     p=q;
   }
   return gates;
 }
 
-// 自動前往的車速是漸進加速（機車約 12 m/s²、汽車約 8 m/s²，見 simulation.js），巡航速度又常到每秒數十公尺：
-// 從靜止加到巡航要好幾秒。原本假設一出發、紅燈一轉綠就是巡航速度，算出的抵達時刻比實際早好幾秒，
-// 排好的綠燈波在第一個路口就錯過，之後一路吃紅燈。這裡出發與每次停等後都從 start／0 加速。
-const scooterAccel=12/metersPerUnit;
-function travelTime(s,v0,v,a){
-  if(v0>=v)return s/v;
-  const ramp=(v*v-v0*v0)/(2*a);
-  return s<=ramp?(Math.sqrt(v0*v0+2*a*s)-v0)/a:(v-v0)/a+(s-ramp)/v;
-}
-export function timedCruise(origin,path,usual,topSpeed,clock,hour,start=0,accel=scooterAccel){
-  const gates=routeGates(origin,path),length=rideLength(origin,path);
-  let best;
-  for(let slot=0;slot<=(gates.length?32:0);slot++){
-    const factor=slot===0?1:.82+slot*.043,speed=usual*factor;
-    const loss=v0=>v0>=speed?0:(speed-v0)**2/(2*accel*speed); // 加速比一路巡航多花的秒數
-    const free=estimateRideDuration(length,topSpeed,speed)+loss(start);
-    let delay=0,reserve=0,risk=0,from=0,leave=clock,v0=start;
-    for(const g of gates){
-      const arrival=leave+travelTime(g.along-from,v0,speed,accel);
-      const wait=waitSeconds(g.j,g.group,arrival,hour);
-      if(wait>0){delay+=wait+loss(0);from=g.along;leave=arrival+wait;v0=0;}
-      // A marginal green is easily lost at peak density when a vehicle exits ahead.
-      if(!wait&&!trafficFlashing(hour)&&waitSeconds(g.j,g.group,arrival+2,hour)>0)risk+=5;
-      // A traffic queue or obstruction can consume the next green window.
-      // Include one missed green when quoting the peak-traffic mission budget.
-      reserve=Math.max(reserve,g.j.cycle-(g.group?g.j.greenA:g.j.greenB));
-    }
-    const seconds=free+delay,score=seconds+Math.abs(factor-1)*2+gates.length*4+risk;
-    if(!best||score<best.score)best={speed,score,seconds,signals:gates.length,reserve};
-  }
-  return best;
+// 綠燈帶：把號誌 j 排成「eta 秒後、group 這個方向是綠燈」。號誌本身真的改相位（車流、行人、畫面上的燈都跟著），不是闖紅燈：
+//   自己方向正在綠燈：綠燈留到通過之後（相位往回撥，對向多等幾秒）；自己方向剛進黃燈或全紅：退回綠燈；
+//   對向正在綠燈：直接進對向的黃燈（黃燈 3 秒、全紅 2 秒照走），5 秒後輪到自己；對向已經在黃燈或全紅：不動。
+// 夜間閃黃不處理。回傳要等幾秒才會是綠燈（0＝到的時候已經是綠燈）。
+// hurry（自動前往，2026-12-10 起整趟只有 10–15 秒）：對向正在綠燈或黃燈、而我們不到 5 秒就到（出發旁邊的號誌、已經停在待轉格上）時，
+// 對向不走完 3 秒黃燈，直接進 2 秒全紅；全紅照留，所以最多等 2 秒（原本最多 5 秒，待轉一次就吃掉 12 秒裡的 5.5 秒）
+export function requestGreen(j,group,eta,clock,hour,hurry=false){
+  if(!j||trafficFlashing(hour))return 0;
+  const cycle=j.cycle,start=group?0:j.greenA+5,green=group?j.greenA:j.greenB,half=green+5,other=group?j.greenB:j.greenA;
+  const rel=(((clock+j.offset-start)%cycle)+cycle)%cycle;
+  let want=rel;
+  if(rel<half)want=Math.min(rel,Math.max(0,green-2.5-eta));
+  else if(rel<half+other)want=half+other;
+  if(hurry&&rel>=half)want=Math.max(want,rel,j.cycle-Math.max(2,eta));
+  if(want!==rel)j.offset=(((j.offset+want-rel)%cycle)+cycle)%cycle;
+  return want<green?0:cycle-want;
 }

@@ -1,9 +1,10 @@
-import {placeTree} from './vegetation.js?v=3501bbea';
-import {hash} from './city-primitives.js?v=3501bbea';
-import {crossings} from '../street-crossings.mjs?v=3501bbea';
-import {carriagewayAt} from '../sidewalks.mjs?v=3501bbea';
-import {placedPoles} from '../signal-poles.mjs?v=3501bbea';
-import {roads,locations,inBuilding,roadAt,roadOptions,toWorld,random,worldContact,metersPerUnit as unit} from '../world.mjs?v=3501bbea';
+import {placeTree} from './vegetation.js?v=13a65466';
+import {hash} from './city-primitives.js?v=13a65466';
+import {crossings} from '../street-crossings.mjs?v=13a65466';
+import {carriagewayAt} from '../sidewalks.mjs?v=13a65466';
+import {placedPoles} from '../signal-poles.mjs?v=13a65466';
+import {roads,locations,inBuilding,roadAt,roadOptions,toWorld,random,worldContact,metersPerUnit as unit,worldSignature} from '../world.mjs?v=13a65466';
+import {decisions,signature} from '../data/baked.mjs?v=13a65466'; // R2 boot
 
 const marketApproach=toWorld(25.02960,121.55408);
 const studioEntrance=toWorld(25.04509,121.55910);
@@ -26,14 +27,17 @@ export function xinyiBusBay(along=0,offset=0,reverse=false){
 }
 
 export function placeStreetLife({instance,paint,sign,roadMark=()=>{},signal=()=>{},vendorLight,lampGlow=()=>{},obstacle:register=()=>{},parked=()=>false,treeInstance=instance,nightInstance=instance}) {
+  // R2 boot：路燈、行道樹、變電箱、機車格……每一件都要查「會不會壓到車道或建物」。這個函式開機時跑兩次
+  //（一次登記碰撞固定物、一次建畫面），查的位置完全相同。有烘焙資料時兩次都照順序讀答案（decide.replay），不查。
+  const decide=decisions('streetLife',signature().text(worldSignature).add(crossings.length).add(placedPoles.length).done());
   // Fixture footprints crossing the OSM travel strip stay decorative.
   // Props fully on the pavement still block normal movement and riding.
-  const obstacle=(x,z,r,h,kind)=>{if(!roadAt(x/unit,z/unit,-r/unit*.55))register(x,z,r,h,kind);};
+  const obstacle=(x,z,r,h,kind)=>{if(decide.replay?decide.take():decide.put(!roadAt(x/unit,z/unit,-r/unit*.55)))register(x,z,r,h,kind);};
   const block=(color,x,y,z,w,h,d,turn=0)=>instance('metal','box',color,x,y,z,w,h,d,turn);
   const pole=(color,x,y,z,w,h)=>instance('metal','cylinder',color,x,y,z,w,h,w);
   const glow=(color,x,y,z,w,h,d)=>nightInstance('luminous','box',color,x,y,z,w,h,d);
   const tree=(x,z,seed)=>{
-    if(carriagewayAt(x/unit,z/unit))return; // 樹不種在車道上
+    if(decide.replay?decide.take():decide.put(carriagewayAt(x/unit,z/unit)))return; // 樹不種在車道上
     obstacle(x,z,.16,3.4);
     placeTree(treeInstance,x,z,seed);
   };
@@ -56,7 +60,8 @@ export function placeStreetLife({instance,paint,sign,roadMark=()=>{},signal=()=>
     const qx=x-dz*(span/2+1.22),qz=z+dx*(span/2+1.22);
     const key=Math.floor(qx/15)+','+Math.floor(qz/15);
     // 路燈與行道樹放在路緣外；路口或兩條路靠很近時，這個點會落在別條路的車道上，就不放
-    if(lamps.has(key)||inBuilding(qx/unit,qz/unit)||roadAt(qx/unit,qz/unit,-.5/unit,1e-6))continue;
+    if(lamps.has(key))continue;
+    if(decide.replay?decide.take():decide.put(inBuilding(qx/unit,qz/unit)||roadAt(qx/unit,qz/unit,-.5/unit,1e-6)))continue;
     lamps.add(key);
     if(i%3===0){
       obstacle(qx,qz,.11,5.3);
@@ -73,7 +78,7 @@ export function placeStreetLife({instance,paint,sign,roadMark=()=>{},signal=()=>
     }else tree(qx,qz,i);
     if(i%5===0) {
       const px=qx-dx*2-dz*.72,pz=qz-dz*2+dx*.72;
-      if(!roadAt(px/unit,pz/unit,-4)&&!inBuilding(px/unit,pz/unit)){
+      if(decide.replay?decide.take():decide.put(!roadAt(px/unit,pz/unit,-4)&&!inBuilding(px/unit,pz/unit))){
         if(i%20===0){
           obstacle(px,pz,.20,.61);
           pole('#9c4334',px,.31,pz,.22,.58);
@@ -100,8 +105,9 @@ export function placeStreetLife({instance,paint,sign,roadMark=()=>{},signal=()=>
       const along=(n+.5)*length/count,off=side*(w*unit/2+2.28);
       const x=ax*unit+dx*along-dz*off,z=ay*unit+dz*along+dx*off;
       const key=Math.floor(x/11)+','+Math.floor(z/11);
-      if(roadside.has(key)||roadAt(x/unit,z/unit,-1.45/unit)||inBuilding(x/unit,z/unit)||
-        locations.some(site=>Math.hypot(x-site.x*unit,z-site.y*unit)<5))continue;
+      if(roadside.has(key))continue;
+      if(decide.replay?decide.take():decide.put(roadAt(x/unit,z/unit,-1.45/unit)||inBuilding(x/unit,z/unit)||
+        locations.some(site=>Math.hypot(x-site.x*unit,z-site.y*unit)<5)))continue;
       roadside.add(key);
       if((i+n+Number(side>0))%3===0){
         pole('#666e65',x,2.75,z,.13,5.5);
@@ -131,8 +137,8 @@ export function placeStreetLife({instance,paint,sign,roadMark=()=>{},signal=()=>
   }
   // Furnish the open forecourt on the east side of 忠孝東路五段236巷.
   const court=toWorld(25.03694,121.57196);
-  const clearCourt=(x,z,r)=>!roadAt(x/unit,z/unit,-(r+1.1)/unit)&&
-    !worldContact(x/unit,z/unit,r/unit);
+  const clearCourt=(x,z,r)=>decide.replay?decide.take():decide.put(!roadAt(x/unit,z/unit,-(r+1.1)/unit)&&
+    !worldContact(x/unit,z/unit,r/unit));
   for(let i=0;i<4;i++){
     const x=court.x*unit,z=court.y*unit+(i-1.5)*5.4;
     if(!clearCourt(x,z,.85))continue;
@@ -160,10 +166,10 @@ export function placeStreetLife({instance,paint,sign,roadMark=()=>{},signal=()=>
       crossings.some(p=>Math.hypot(p.x*unit-x,p.y*unit-z)<12)||
       locations.some(p=>Math.hypot(p.x*unit-x,p.y*unit-z)<12))continue;
     const at=(along,side)=>[(x+dx*along-dz*side)/unit,(z+dz*along+dx*side)/unit];
-    const clear=(half,checks)=>checks.every(along=>[-.65,0,.65].every(side=>{
+    const clear=(half,checks)=>decide.replay?decide.take():decide.put(checks.every(along=>[-.65,0,.65].every(side=>{
       const [px,pz]=at(along*half,side);
       return !roadAt(px,pz,-.25/unit)&&!worldContact(px,pz,.20/unit);
-    }));
+    })));
     if(!clear(2.6,[-1,0,1]))continue;
     const crowded=clear(3.35,[-1,-.67,-.33,0,.33,.67,1]);
     const half=crowded?3.35:2.6,count=crowded?3:2,slot=half*2/count;
@@ -206,7 +212,7 @@ export function placeStreetLife({instance,paint,sign,roadMark=()=>{},signal=()=>
   const marketAt=(d,s)=>[marketApproach.x*unit-.209*d+.978*s,marketApproach.y*unit+.978*d+.209*s];
   const [gateX,gateZ]=marketAt(16.5,-8.8);
   const [panelX,panelZ]=marketAt(16.5,-4.7);
-  if(!roadAt(gateX/unit,gateZ/unit,-.3/unit)&&!worldContact(gateX/unit,gateZ/unit,.18/unit)){
+  if(decide.replay?decide.take():decide.put(!roadAt(gateX/unit,gateZ/unit,-.3/unit)&&!worldContact(gateX/unit,gateZ/unit,.18/unit))){
     pole('#59483d',gateX,3.38,gateZ,.21,6.76);
     block('#625047',panelX,6.57,panelZ,8.35,.15,.14,Math.PI/2-marketBearing);
     block('#8d4b36',panelX,6.04,panelZ,4.75,.83,.19,Math.PI/2-marketBearing);
@@ -217,10 +223,10 @@ export function placeStreetLife({instance,paint,sign,roadMark=()=>{},signal=()=>
     const d=8+n*8.5+row*4,side=row===0?-7.8:4.9;
     const [x,z]=marketAt(d,side);
     const at=(s,depth)=>[x-.209*s+.978*depth,z+.978*s+.209*depth];
-    const hasClearance=[-1.14,0,1.14].every(s=>[-.80,0,.80].every(depth=>{
+    const hasClearance=decide.replay?decide.take():decide.put([-1.14,0,1.14].every(s=>[-.80,0,.80].every(depth=>{
       const [px,pz]=at(s,depth);
       return !roadAt(px/unit,pz/unit,-.18/unit)&&!worldContact(px/unit,pz/unit,.13/unit);
-    }));
+    })));
     if(!hasClearance)continue;
     const box=(color,s,y,depth,w,h,l)=>{
       const [px,pz]=at(s,depth);
@@ -288,6 +294,7 @@ export function placeStreetLife({instance,paint,sign,roadMark=()=>{},signal=()=>
   const bayLabel=xinyiBusBay(6.4,.53);
   sign('公車候車區',bayLabel.x,2.40,bayLabel.z,-bay.heading,'#506a65',false,3.5,.30);
   // A23 landmarks2: temple lanterns now hang directly from the shrine eaves.
+  decide.end();
 }
 
 export function addUtilityPoles({instance,way,by,ay,bx,ax,span,d,at}) {

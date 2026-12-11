@@ -1,38 +1,39 @@
 // 遊戲控制器：一天的推進、任務執行、數值、存檔、阿嬤模組、結局。
 // 任務、角色、題目的文字全部來自 content；這裡只有流程與規則。
 
-import { h, interaction, arrowFocus, abortError, clockToHours, hoursToClock } from './dom.js?v=3501bbea';
-import { T, METER_IDS, METER_NAMES, PLACES, LANDMARKS, LANG } from './strings.js?v=3501bbea';
-import { pickEnding, metersForEnding } from './endings.js?v=3501bbea';
-import { hintFor, curbHint } from './hints.js?v=3501bbea';
-import { voiceKey, voiceInfo } from './sound.js?v=3501bbea';
-import { createHud } from './ui/hud.js?v=3501bbea';
-import { createToasts } from './ui/toast.js?v=3501bbea';
-import { showTitle } from './ui/title.js?v=3501bbea';
-import { showRoleSelect } from './ui/role-select.js?v=3501bbea';
-import { runDialogue } from './ui/dialogue.js?v=3501bbea';
-import { runChoice } from './ui/choice.js?v=3501bbea';
-import { runQuiz } from './ui/quiz.js?v=3501bbea';
-import { showMissionCard, showMissionClear, showChapterCard } from './ui/mission-card.js?v=3501bbea';
-import { pickWork } from './ui/side-pick.js?v=3501bbea';
-import { openSideList } from './ui/side-list.js?v=3501bbea';
-import { blankGain, scaleSideEffects, yearDone, openSides, sidesAt, chapterProgress, chapterRefs, sideGroups, appendixCards } from './side.js?v=3501bbea';
-import { showPlaceCard } from './ui/place-card.js?v=3501bbea';
-import { playCutscene } from './ui/cutscene.js?v=3501bbea';
-import { showEnding } from './ui/ending.js?v=3501bbea';
-import { openProposal } from './ui/proposal.js?v=3501bbea';
-import { openJudge } from './ui/judge.js?v=3501bbea';
-import { playLines, playPrologue, playMorning, playFeedFor, playInterlude, playFinale, proposalPages, grandmaWithUs } from './story.js?v=3501bbea'; // A26
-import { openMenu, askConfirm, enableLightDismiss, soundControls } from './ui/menu.js?v=3501bbea';
-import { openManual } from './ui/manual.js?v=3501bbea';
-import { openElderCard } from './ui/elder-card.js?v=3501bbea';
-import { langControls } from './ui/lang-switch.js?v=3501bbea';
-import { createCoach } from './ui/coach.js?v=3501bbea';
-import { shareResult } from './share.js?v=3501bbea';
-import { VERSION } from './version.js?v=3501bbea';
-import { placeInspirations, sweepPickups, nearestPickup, punctualBonus, INSPIRE_BRAND_EVERY, INSPIRE_BRAND } from './ride.js?v=3501bbea';
-import { createInspireChip } from './ui/inspire.js?v=3501bbea';
-import { showYearSelect } from './ui/year-select.js?v=3501bbea';
+import { h, interaction, arrowFocus, abortError, clockToHours, hoursToClock, releaseArt } from './dom.js?v=13a65466';
+import { T, METER_IDS, METER_NAMES, PLACES, LANDMARKS, LANG } from './strings.js?v=13a65466';
+import { pickEnding, metersForEnding } from './endings.js?v=13a65466';
+import { hintFor, curbHint } from './hints.js?v=13a65466';
+import { voiceKey, voiceInfo } from './sound.js?v=13a65466';
+import { createHud } from './ui/hud.js?v=13a65466';
+import { createToasts } from './ui/toast.js?v=13a65466';
+import { showTitle } from './ui/title.js?v=13a65466';
+import { showRoleSelect } from './ui/role-select.js?v=13a65466';
+import { runDialogue } from './ui/dialogue.js?v=13a65466';
+import { runChoice } from './ui/choice.js?v=13a65466';
+import { runQuiz } from './ui/quiz.js?v=13a65466';
+import { showMissionCard, showMissionClear, showChapterCard } from './ui/mission-card.js?v=13a65466';
+import { pickWork } from './ui/side-pick.js?v=13a65466';
+import { openSideList } from './ui/side-list.js?v=13a65466';
+import { blankGain, scaleSideEffects, yearDone, openSides, sidesAt, chapterProgress, chapterRefs, sideGroups, appendixCards } from './side.js?v=13a65466';
+import { showPlaceCard } from './ui/place-card.js?v=13a65466';
+import { playCutscene } from './ui/cutscene.js?v=13a65466';
+import { showEnding } from './ui/ending.js?v=13a65466';
+import { openProposal } from './ui/proposal.js?v=13a65466';
+import { openJudge } from './ui/judge.js?v=13a65466';
+import { playLines, playPrologue, playMorning, playFeedFor, playInterlude, playFinale, proposalPages, grandmaWithUs } from './story.js?v=13a65466'; // A26
+import { openMenu, askConfirm, enableLightDismiss, soundControls } from './ui/menu.js?v=13a65466';
+import { openManual } from './ui/manual.js?v=13a65466';
+import { openElderCard } from './ui/elder-card.js?v=13a65466';
+import { langControls } from './ui/lang-switch.js?v=13a65466';
+import { createCoach } from './ui/coach.js?v=13a65466';
+import { shareResult } from './share.js?v=13a65466';
+import { VERSION } from './version.js?v=13a65466';
+import { highQuality } from './save.js?v=13a65466';
+import { placeInspirations, sweepPickups, nearestPickup, punctualBonus, INSPIRE_BRAND_EVERY, INSPIRE_BRAND } from './ride.js?v=13a65466';
+import { createInspireChip } from './ui/inspire.js?v=13a65466';
+import { showYearSelect } from './ui/year-select.js?v=13a65466';
 
 // 固定規則：docs/CONTRACTS.md 第 3.4 節。
 const QUIZ_RIGHT = { trust: 3 };
@@ -47,6 +48,7 @@ const RELIEF = { riverside: -10, breakfast: -5, convenience: -5, night_market: -
 const REMIND_AUTO_MS = 6000;
 const FLYOVER_GUARD_MS = 15000;
 const GOTO_ESTIMATE_FACTOR = 1.4;
+const GOTO_MANUAL_FACTOR = 1.25; // 限時前往的倒數＝自己騎的估時乘這個倍數（ride.js 的準時獎勵門檻與它成對）
 const START_CLOCK = '08:00';
 const HOURS_AFTER_MISSION = 0.5;
 const ENDING_HOUR = 22;
@@ -64,6 +66,27 @@ const OFFICE_REPLY_MS = 1200;
 const RIDE_TICK_MS = 100;
 // 年度重玩的起始數值：職能的起始值，越晚的年份往一天的那個時段推一點（第 k 年：三項 +2k、肝指數 +4k）
 const REPLAY_DRIFT = { brand: 2, sales: 2, trust: 2, liver: 4 };
+
+// 街景引擎還沒建好時的替身：什麼都不做、世界是空的。標題、選職能、序幕、開場影片與各面板都不需要街景，
+// 遊戲先拿它跑；引擎好了由 attachEngine 換上真的，並把這段期間定下來的狀態補給它。
+// 引擎選配的方法（setLabels、setCarUnlocked、setAutoRide、flyover…）這裡沒有，呼叫的地方本來就會先檢查。
+const NO_ENGINE = Object.freeze({
+  player: Object.freeze({ x: NaN, y: NaN, heading: 0, speed: 0, mode: 'foot', locationId: null }),
+  getLocations: () => [],
+  on() {},
+  off() {},
+  setPaused() {},
+  setInputEnabled() {},
+  setFilter() {},
+  setPlayerSkin() {},
+  setNpcs() {},
+  setMarkers() {},
+  setWaypoint() {},
+  setWeather() {},
+  setTimeOfDay() {},
+  teleportTo() {},
+  say() {},
+});
 
 const clamp = (n) => Math.max(0, Math.min(100, Math.round(n)));
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -96,11 +119,16 @@ function blankState() {
 }
 
 export class Game {
-  constructor({ content, assets, engine, engineKind, store, sound, hint, els, opts }) {
+  /** 不必等引擎：建好就能顯示標題、選職能、播序幕與開場影片。引擎好了再呼叫 attachEngine。 */
+  constructor({ content, assets, store, sound, hint, els, opts }) {
     this.content = content;
     this.assets = assets;
-    this.engine = engine;
-    this.engineKind = engineKind;
+    this.engine = NO_ENGINE;
+    this.engineKind = 'pending';
+    this.hasEngine = false;
+    this.worldReady = new Promise((resolve) => {
+      this.resolveWorld = resolve;
+    });
     this.store = store;
     this.sound = sound;
     this.sfx = sound.sfx;
@@ -121,28 +149,24 @@ export class Game {
     this.flying = false;
     this.mapOpen = false;
     this.radio = { index: 0, off: false };
-    this.locations = new Map(engine.getLocations().map((loc) => [loc.id, loc]));
-    // i18n：地圖上的地點、地標、「玩家」標籤與街景上的介面字（自動駕駛中等）換成譯名（引擎的世界資料與 3D 招牌維持中文）
-    if (LANG !== 'zh') engine.setLabels?.({ places: PLACES, landmarks: LANDMARKS, player: `◆ ${T.mapYou}`, ui: T.mapUi });
+    this.locations = new Map(); // 引擎的地點；attachEngine 才有
     // i18n：語音照中文原句找檔
     sound.voice.setTextSource?.((text) => this.voiceText(text));
 
-    // 靈感：沿一天的路線擺在車道上的點（ride.js）；要在讀存檔之前擺好，存檔裡的 id 才對得起來
-    const placed = placeInspirations(engine, content);
-    this.pickups = placed.pickups;
-    this.pickupUpm = placed.upm;
+    // 靈感：沿一天的路線擺在車道上的點（ride.js），要引擎的路口才擺得出來；attachEngine 擺好後再核對存檔裡的 id
+    this.pickups = [];
+    this.pickupUpm = 1;
     this.replay = null;
     this.gotoRun = null;
 
     this.state = this.loadState();
     this.applyRoleScript(); // 職能劇本
-    this.engine.setCarUnlocked?.(this.state.carUnlocked); // A26
     this.committed = clone(this.state);
 
     // 操作狀態：輸入方式（鍵盤或觸控）、動作鍵現在會做的事、自動前往。
-    this.canAutoRide = typeof engine.setAutoRide === 'function';
-    // 還沒有任何輸入之前，先看裝置的主要指標：手機平板先顯示觸控版，之後跟著實際輸入切換。
-    this.inputMode = matchMedia('(pointer: coarse)').matches || engine.inputMode === 'touch' ? 'touch' : 'keyboard';
+    this.canAutoRide = false;
+    // 還沒有任何輸入之前，先看裝置的主要指標：手機平板先顯示觸控版，之後跟著實際輸入切換（引擎的 input:mode 也會通知）。
+    this.inputMode = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard';
     this.context = null;
     this.engineHasContext = false;
     this.autoOn = false;
@@ -167,6 +191,41 @@ export class Game {
     // 點過 HUD 上的按鈕後把焦點還給街景，方向鍵與動作鍵才不會落在那顆按鈕上。
     els.hud.addEventListener('click', () => setTimeout(() => this.focusCanvas(), 0));
 
+    // 第一次遊玩的互動教學看的是引擎狀態：attachEngine 才建
+    this.coach = null;
+
+    this.bindWindow();
+    setInterval(() => this.updateAmbient(), AMBIENT_MS);
+    setInterval(() => this.updateRide(), RIDE_TICK_MS);
+    this.debug = this.createDebugApi();
+  }
+
+  // ── 街景引擎：晚一點才到 ───────────────────────────
+
+  /**
+   * 引擎建好了：換上真的，把標題、選職能、序幕期間定下來的狀態（暫停、外觀、街上的人、配車）補給它。
+   * 不動目前的畫面、焦點與聲音；正在等街景的流程（afterWorld）接著往下走。
+   */
+  attachEngine(engine, engineKind) {
+    if (this.hasEngine) return;
+    const { content, store, els } = this;
+    this.engine = engine;
+    this.engineKind = engineKind;
+    this.hasEngine = true;
+    // 第七輪記憶體：劇照出現時的回收要同步做（見 setScene），先把模組拿好（引擎已經載過，這裡不會多下載）
+    if (engineKind === 'real') import('../engine/3d/gpu-only.js?v=13a65466').then((m) => { this.gpuOnly = m; }).catch(() => {});
+    this.locations = new Map(engine.getLocations().map((loc) => [loc.id, loc]));
+    // i18n：地圖上的地點、地標、「玩家」標籤與街景上的介面字（自動駕駛中等）換成譯名（引擎的世界資料與 3D 招牌維持中文）
+    if (LANG !== 'zh') engine.setLabels?.({ places: PLACES, landmarks: LANDMARKS, player: `◆ ${T.mapYou}`, ui: T.mapUi });
+    // 靈感點擺好，存檔裡對不上的 id 拿掉（地圖改過之後的舊存檔）
+    const placed = placeInspirations(engine, content);
+    this.pickups = placed.pickups;
+    this.pickupUpm = placed.upm;
+    if (this.pickups.length) {
+      const known = new Set(this.pickups.map((p) => p.id));
+      for (const run of [this.state, this.committed]) run.inspiration = (run.inspiration || []).filter((id) => known.has(id));
+    }
+    this.canAutoRide = typeof engine.setAutoRide === 'function';
     // 第一次遊玩的互動教學：只在自由騎乘時計時與判斷，其他時候藏起來
     this.coach = createCoach({
       root: els.stage,
@@ -175,12 +234,29 @@ export class Game {
       isDone: () => store.readPrefs().coachDone === true,
       markDone: () => store.writePrefs({ ...store.readPrefs(), coachDone: true }),
     });
-
     this.bindEngine();
-    this.bindWindow();
-    setInterval(() => this.updateAmbient(), AMBIENT_MS);
-    setInterval(() => this.updateRide(), RIDE_TICK_MS);
-    this.debug = this.createDebugApi();
+    engine.setCarUnlocked?.(this.state.carUnlocked); // A26
+    this.syncWorld();
+    this.syncLook();
+    this.resolveWorld();
+  }
+
+  /**
+   * 接下來要用到街景（上街、傳送、放標記）而引擎還沒好：蓋上載入畫面（百分比照走），好了自動做 run，玩家不必再按一次。
+   * 等的時候流程被換掉（除錯跳關、回標題…）就作廢。引擎已經好了的話，呼叫的地方直接做、不會走到這裡。
+   */
+  async afterWorld(run) {
+    const signal = this.newFlow();
+    this.phase = 'boot';
+    this.setFree(false);
+    this.setScene(null);
+    this.hud.show(false);
+    this.els.layer.replaceChildren();
+    this.setScreen(null, 'boot');
+    this.els.screen.replaceChildren();
+    this.setHint('boot');
+    await this.worldReady;
+    if (!signal.aborted) run();
   }
 
   // ── 狀態與存檔 ─────────────────────────────────────
@@ -477,21 +553,35 @@ export class Game {
   }
 
   setScreen(ui, phaseName) {
+    this.screenAt = performance.now(); // 見 settleWait
     this.screenUi?.destroy?.();
     this.screenUi = ui;
     if (phaseName) this.els.stage.dataset.phase = phaseName;
   }
 
   setScene(key) {
+    this.screenAt = performance.now(); // 見 settleWait
     const { scene, stage } = this.els;
     if (!key) {
       scene.hidden = true;
+      releaseArt(this.assets, scene);
       scene.replaceChildren();
       delete stage.dataset.scene;
       return;
     }
     if (scene.dataset.key !== key || scene.hidden) {
+      // 第六輪記憶體：街景切成滿版劇照的這一下（畫面本來就整個換掉）請瀏覽器回收一次（engine/3d/gpu-only.js 的 reclaimNow）。
+      // 劇照一出現繪圖行程會衝高幾十 MB（點陣化整張圖與它的合成層，一兩秒後才退），這時 renderer 還帶著一路騎來的暫時物件，
+      // 兩邊疊在一起就是騎乘中的最高點（1920×1080 實測）。只在標準級、真引擎時做；?reclaim=0 可關。
+      // 第七輪記憶體：改成在換上劇照「之前」同步回收（模組在 attachEngine 先拿好），確定落在劇照第一幀之前。
+      // 1440×900@2 晨會那一下的 renderer 實測 505 → 471–478 MB；同一刻繪圖行程的起伏較大（528 → 565–575），
+      // 合計峰值沒有因此變低（tests/evidence/perf/r7-mem-compare-hardware.json）。
+      if (this.engineKind === 'real' && !highQuality() && new URLSearchParams(location.search).get('reclaim') !== '0') {
+        if (this.gpuOnly) this.gpuOnly.reclaimNow();
+        else import('../engine/3d/gpu-only.js?v=13a65466').then((m) => { this.gpuOnly = m; m.reclaimNow(); }).catch(() => {});
+      }
       scene.dataset.key = key;
+      releaseArt(this.assets, scene);
       scene.replaceChildren(this.assets.art(key, { kind: 'cover', className: 'scene-art' }), h('div', { class: 'scene-shade', 'aria-hidden': 'true' }));
     }
     scene.hidden = false;
@@ -905,6 +995,7 @@ export class Game {
     this.coach?.stop('title');
     this.abortFlow();
     this.phase = 'title';
+    delete this.els.stage.dataset.world; // 第六輪記憶體：街景畫布先不顯示，進城市才顯示（見 css/base.css）
     this.objective = null;
     this.setFree(false);
     this.setScene(null);
@@ -1061,6 +1152,11 @@ export class Game {
   startReplay(year, { from = 'years' } = {}) {
     const { content } = this;
     if (this.replay) return;
+    // 整段都在街上：城市還在建就先顯示載入進度，好了再開始
+    if (!this.hasEngine) {
+      this.afterWorld(() => this.startReplay(year, { from }));
+      return;
+    }
     // 職能劇本會換掉主線：任務、前面幾年與出發地點都要從這個職能的劇本拿
     const roleId = this.replayRoleId();
     const mission = roleId ? this.roleMission(roleId, year) : null;
@@ -1161,6 +1257,7 @@ export class Game {
     this.coach?.stop('title');
     this.abortFlow();
     this.phase = 'select';
+    delete this.els.stage.dataset.world;
     this.setFree(false);
     this.setScene(null);
     this.hud.show(false);
@@ -1267,10 +1364,30 @@ export class Game {
     this.enterWorld({ at, resume: current, pendingInterlude: pending });
   }
 
-  enterWorld({ at, resume = null, pendingInterlude = null }) {
+  enterWorld({ at, resume = null, pendingInterlude = null, settled = false }) {
+    // 真的要上街了：城市還在建就先顯示載入進度，好了自動接續
+    if (!this.hasEngine) {
+      this.afterWorld(() => this.enterWorld({ at, resume, pendingInterlude }));
+      return;
+    }
+    const wait = settled ? 0 : this.settleWait();
+    if (wait > 0) {
+      const signal = this.newFlow();
+      this.phase = 'boot';
+      this.setFree(false);
+      this.setScene(null);
+      this.hud.show(false);
+      this.els.layer.replaceChildren();
+      this.setScreen(null, 'boot');
+      this.els.screen.replaceChildren();
+      this.setHint('boot');
+      setTimeout(() => { if (!signal.aborted) this.enterWorld({ at, resume, pendingInterlude, settled: true }); }, wait);
+      return;
+    }
     const { engine, state } = this;
     this.setScreen(null, 'play');
     this.els.screen.replaceChildren();
+    this.els.stage.dataset.world = 'on'; // 第六輪記憶體：街景畫布從這裡開始顯示（見 css/base.css）
     this.hud.show(true);
     this.hud.setClock(state.clock);
     this.hud.setMeters(state.meters);
@@ -1284,6 +1401,27 @@ export class Game {
     }
     this.nextObjective({ resume });
     this.flashHintOnce();
+  }
+
+  /**
+   * 第八輪記憶體：上街前要不要先停一下、停多久（毫秒）。
+   * 大螢幕桌機（畫面超過約 130 萬實際像素，例如 1920×1080、二倍解析度的 MacBook）用預設畫質時，
+   * 標題、選職能、序幕這些畫面留在瀏覽器裡的畫面快取（點陣化磚塊、圖片快取）要幾秒後瀏覽器才會自己清掉，網頁叫不動它。
+   * 一路快按跳過序幕的話，這些快取還在就上街，會和街景第一批貼圖疊在一起：實測合計峰值 1,000–1,050 MB；
+   * 離開那些畫面滿 5 秒再上街就不到 1,000（tests/evidence/perf/r7-mem-*、r8-mem-*）。
+   * 所以離開最後一個畫面不到 5 秒時，先停在載入畫面補足；照正常步調看完序幕與開場影片的玩家，通常已經超過 5 秒，不會等到。
+   * 手機、小螢幕、高畫質、假引擎不等；網址加 ?settle=0 關掉。
+   */
+  settleWait() {
+    // 手機不等（螢幕短邊不到 600：引擎走手機級，實測本來就有約 90 MB 的餘裕）；平板與電腦照下面的像素條件
+    const touch = this.inputMode === 'touch' || navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
+    const phone = touch && Math.min(window.innerWidth, window.innerHeight) < 600;
+    if (this.engineKind !== 'real' || highQuality() || phone) return 0;
+    if (new URLSearchParams(location.search).get('settle') === '0') return 0;
+    const pixels = window.innerWidth * window.innerHeight * (window.devicePixelRatio || 1) ** 2;
+    if (pixels < 1.3e6) return 0;
+    const since = performance.now() - (this.screenAt || 0);
+    return since >= 5000 ? 0 : Math.ceil(5000 - since);
   }
 
   flashHintOnce() {
@@ -1737,9 +1875,14 @@ export class Game {
     this.setScene(null);
     if (engine.player.locationId === step.locationId) return;
 
-    // 倒數秒數：內容寫的 timeLimitSec 與引擎估的騎乘時間乘 1.4，取較大的（契約第 5 節），城市再大也騎得到。
+    // 倒數秒數：內容寫的 timeLimitSec（下限）與「自己騎大約要多久」乘 1.25，取較大的（契約第 5 節），城市再大也騎得到。
+    // 自動前往現在一段約 20–30 秒，不能再拿它的估時訂倒數（自己騎會一定超時）；引擎沒有 estimateManualSeconds 時
+    //（假引擎）沿用舊算法：自動前往估時乘 1.4。
     let left = Number(step.timeLimitSec) > 0 ? Number(step.timeLimitSec) : null;
-    if (left != null && typeof engine.estimateRideSeconds === 'function') {
+    if (left != null && typeof engine.estimateManualSeconds === 'function') {
+      const estimate = Number(engine.estimateManualSeconds(step.locationId));
+      if (Number.isFinite(estimate) && estimate > 0) left = Math.max(left, Math.ceil(estimate * GOTO_MANUAL_FACTOR));
+    } else if (left != null && typeof engine.estimateRideSeconds === 'function') {
       const estimate = Number(engine.estimateRideSeconds(step.locationId));
       if (Number.isFinite(estimate) && estimate > 0) left = Math.max(left, Math.ceil(estimate * GOTO_ESTIMATE_FACTOR));
     }
@@ -2092,7 +2235,7 @@ export class Game {
     }
     if (this.phase === 'ending') return;
     this.phase = 'ending';
-    this.coach.stop('ending');
+    this.coach?.stop('ending');
     this.state.currentMissionId = null;
     const signal = this.newFlow();
     this.setFree(false);
@@ -2102,6 +2245,7 @@ export class Game {
     this.els.screen.replaceChildren();
     this.els.layer.replaceChildren();
     this.setScene(null);
+    this.els.stage.dataset.world = 'on'; // 結局會用到街景（除錯面板從標題直接看結局時也一樣）
     this.engine.setMarkers([]);
     this.engine.setWaypoint(null);
     this.engine.teleportTo(LOC.final);
@@ -2181,7 +2325,7 @@ export class Game {
   errorContext() {
     let player = null;
     try {
-      const p = this.engine.player;
+      const p = this.hasEngine ? this.engine.player : null;
       player = p ? { x: Math.round(p.x), y: Math.round(p.y), heading: Number((p.heading || 0).toFixed(2)), speed: Number((p.speed || 0).toFixed(2)), locationId: p.locationId ?? null, mode: p.mode ?? null } : null;
     } catch {
       player = null;
@@ -2304,14 +2448,19 @@ export class Game {
   applyLook() {
     const on = this.state.grandma.on;
     document.documentElement.classList.toggle('grandma', on);
-    this.engine.setFilter(on ? 'grandma' : 'none');
     const role = this.role;
-    if (role) {
-      this.engine.setPlayerSkin(on ? 'grandma' : role.id);
-      this.hud.setRole(role, { grandmaOn: on });
-    }
+    if (role) this.hud.setRole(role, { grandmaOn: on });
     this.screenUi?.setGrandma?.(on);
     if (this.phase === 'title') this.playTitleMusic();
+    this.syncLook();
+  }
+
+  /** 外觀在引擎那一半：濾鏡、玩家造型、街上的人。引擎晚到時（attachEngine）也靠它補上。 */
+  syncLook() {
+    const on = this.state.grandma.on;
+    this.engine.setFilter(on ? 'grandma' : 'none');
+    const role = this.role;
+    if (role) this.engine.setPlayerSkin(on ? 'grandma' : role.id);
     this.refreshNpcs();
   }
 
@@ -2479,6 +2628,8 @@ export class Game {
   // ── 除錯（?debug=1）────────────────────────────────
 
   createDebugApi() {
+    // 會直接上街的除錯動作：城市還在建就先等（載入畫面），好了再做
+    const inWorld = (fn) => (...args) => (this.hasEngine ? fn(...args) : this.afterWorld(() => fn(...args)));
     const ensureRun = () => {
       if (!this.state.roleId) {
         this.state = this.freshRun(this.content.roles[0].id);
@@ -2516,7 +2667,7 @@ export class Game {
         if (this.phase !== 'mission') this.commit();
         if (this.state.meters.liver >= 100 && ['roam', 'rechao'].includes(this.phase)) this.burnout();
       },
-      jumpTo: (missionId) => {
+      jumpTo: inWorld((missionId) => {
         if (!this.content.missionById.has(missionId)) return;
         // 先開局（套上職能劇本）再找任務：從標題直接跳關時，劇本會換掉任務物件，先找的那份對不上
         ensureRun();
@@ -2536,8 +2687,8 @@ export class Game {
         this.commit();
         this.newFlow();
         this.enterWorld({ at: target.locationId, resume: target });
-      },
-      showEnding: async (endingId) => {
+      }),
+      showEnding: inWorld(async (endingId) => {
         const ending = this.content.endings.find((e) => e.id === endingId);
         if (!ending) return;
         ensureRun();
@@ -2546,22 +2697,22 @@ export class Game {
         this.state.meters = metersForEnding(ending);
         this.hud.setMeters(this.state.meters);
         await this.runEnding({ ignoreGrandma: true });
-      },
-      showGrandmaEnding: async () => {
+      }),
+      showGrandmaEnding: inWorld(async () => {
         ensureRun();
         this.abortFlow();
         this.phase = 'debug';
         if (!this.state.grandma.unlocked) this.unlockGrandma({ quiet: true });
         else if (!this.state.grandma.on) this.setGrandma(true);
         await this.runEnding();
-      },
+      }),
       unlockCar: () => { // A26 preserve the current mission checkpoint.
         ensureRun();
         this.state.carUnlocked = true;
         this.committed.carUnlocked = true;
         this.engine.setCarUnlocked?.(true);
         this.persist();
-        this.carNote(T.carAward);
+        this.carNote?.(T.carAward);
       },
       toggleGrandma: () => this.unlockGrandma(),
       setBond: (value) => {
@@ -2580,7 +2731,7 @@ export class Game {
           await showPlaceCard({ layer: this.els.layer, name: this.placeName(locationId), hint: '', limit: '', signal, sfx: this.sfx });
         }),
       /** 直接開某個支線（不管有沒有開放） */
-      startSide: (sideId) => {
+      startSide: inWorld((sideId) => {
         const side = this.content.side.byId.get(sideId);
         if (!side) return;
         ensureRun();
@@ -2591,9 +2742,9 @@ export class Game {
         this.newFlow();
         this.enterWorld({ at: side.locationId });
         if (this.phase === 'roam' || this.phase === 'rechao') this.startSide(side);
-      },
+      }),
       /** 把某一年的主線標成完成（那一年的支線就開放） */
-      completeYear: (year) => {
+      completeYear: inWorld((year) => {
         ensureRun();
         this.abortFlow();
         for (const mission of this.content.missions.filter((m) => m.year === Number(year))) {
@@ -2607,7 +2758,7 @@ export class Game {
         this.newFlow();
         this.refreshNpcs();
         this.enterWorld({ at: this.engine.player.locationId || LOC.home });
-      },
+      }),
       /** 直接播晨會（只播畫面，不動存檔） */
       playMorning: async () => preview(this.content.missions[0].id, async (mission, signal) => playMorning(this, signal)),
       playPrologue: async () => preview(this.content.missions[0].id, async (mission, signal) => playPrologue(this, signal)),

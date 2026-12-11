@@ -1,6 +1,6 @@
 // A26 passenger-car dimensions are half extents in simulation units.
-import {metersPerUnit as unit, nearestOnRoad, roadAt, roadNodes, roadOptions, worldContact} from './world.mjs?v=3501bbea';
-import {carriagewayAt, curbContact} from './sidewalks.mjs?v=3501bbea';
+import {metersPerUnit as unit, nearestOnRoad, roadAt, roadNodes, roadOptions, worldContact} from './world.mjs?v=13a65466';
+import {carriagewayAt, curbContact} from './sidewalks.mjs?v=13a65466';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export const carLength=2.35/unit, carWidth=.95/unit;
@@ -46,11 +46,13 @@ export function carLinkClear(a,b){
 }
 
 // A26 use actual passenger-car clearance on graph edges and on the two short lane joins.
+// walk（選填）：{board(origin,mount),arrive(stop,target)} 回傳實際要走多遠（單位；走不到回傳 Infinity）。
+// 上車點與停車點原本只看直線距離挑：隔著一棟樓的車道直線 70 公尺，實際要繞 230 公尺（或根本走不到，只能整個人換位過去）。
+// 直線距離是實際步行距離的下限，所以先照直線挑，挑中的再量實際距離；比直線長就記下來重挑，直到挑中的那一組量過為止。
 const carEdges=new Map(),carStops=new WeakMap();
-export function carRoute(origin,target,avoid,queue,endpoints,transfer=false){
-  const open=queue();
+const unreachable=straight=>straight*3+150/unit; // 走不到的點不直接排除（全部走不到時還是要有路線），只是排到最後
+export function carRoute(origin,target,avoid,queue,endpoints,transfer=false,walk=null){
   const parking=target;
-  const best=new Map(),ends=new Map();
   function anchors(point,outgoing){
     const result=[];
     for(const projection of roadOptions(point.x,point.y,outgoing?32:105)){
@@ -74,7 +76,7 @@ export function carRoute(origin,target,avoid,queue,endpoints,transfer=false){
             for(const sign of [side,-side]){
               const curb={x:stop.x-dy*offset*sign,y:stop.y+dx*offset*sign};
               if(!carLinkClear(end,curb))continue;
-              result.push({node:end,projection:curb,cost:distance(end,curb)+distance(curb,target)*12});
+              result.push({node:end,projection:curb,drive:distance(end,curb),cost:distance(end,curb)+distance(curb,target)*12});
               parked=true;break;
             }
             if(parked)break;
@@ -85,16 +87,7 @@ export function carRoute(origin,target,avoid,queue,endpoints,transfer=false){
     return result;
   }
   if(!carStops.has(target))carStops.set(target,anchors(parking,false));
-  for(const end of carStops.get(target)){
-    if(end.cost<(ends.get(end.node.index)?.cost??Infinity))ends.set(end.node.index,end);
-  }
-  function enqueue(start,mount=null){
-    const g=start.cost+(mount?16000+distance(origin,mount)*8:0);
-    if(g>=(best.get(start.node.index)??Infinity))return;
-    best.set(start.node.index,g);
-    open.push({...start,g,cost:g+distance(start.node,parking),previous:null,mount});
-  }
-  for(const start of anchors(origin,true))enqueue(start);
+  const starts=anchors(origin,true).map(start=>({start,mount:null}));
   // Some venues sit behind a 3.4 m alley. Walk out to a public lane if the car
   // would otherwise have to use that alley; keep the same livery when reboarding.
   for(const projection of transfer?roadOptions(origin.x,origin.y,100):[]){
@@ -103,29 +96,62 @@ export function carRoute(origin,target,avoid,queue,endpoints,transfer=false){
       const heading=Math.atan2(end.y-projection.y,end.x-projection.x);
       const mount={x:projection.x,y:projection.y,heading};
       if(!carLinkClear(mount,end)||carTerrain(mount.x,mount.y,heading))continue;
-      enqueue({node:end,projection:mount,cost:distance(mount,end)},mount);
+      starts.push({start:{node:end,projection:mount,cost:distance(mount,end)},mount});
     }
   }
-  let winner=null,finish=null,limit=Infinity;
-  while(true){
-    const current=open.pop();
-    if(!current||current.cost>=limit)break;
-    if(current.g!==best.get(current.node.index))continue;
-    const end=ends.get(current.node.index);
-    if(end&&current.g+end.cost<limit){limit=current.g+end.cost;winner=current;finish=end;}
-    for(const edge of current.node.out){
-      if(edge.w*unit<4)continue;
-      const node=roadNodes[edge.to],g=current.g+edge.d+
-        (avoid.some(p=>nearestOnRoad(p.x,p.y,[current.node.x,current.node.y,node.x,node.y]).d<65)?1400:0);
-      if(g>=(best.get(edge.to)??Infinity))continue;
-      const key=current.node.index*roadNodes.length+edge.to;
-      if(!carEdges.has(key))carEdges.set(key,carLinkClear(current.node,node));
-      if(!carEdges.get(key))continue;
-      best.set(edge.to,g);
-      open.push({node,g,cost:g+distance(node,parking),previous:current});
+  const boardWalk=new Map(),arriveWalk=new Map(); // 量過的實際步行距離
+  function search(){
+    const open=queue(),best=new Map(),ends=new Map();
+    for(const end of carStops.get(target)){
+      const cost=arriveWalk.has(end)?end.drive+arriveWalk.get(end)*12:end.cost;
+      if(cost<(ends.get(end.node.index)?.cost??Infinity))ends.set(end.node.index,{end,cost});
     }
+    for(const {start,mount} of starts){
+      const g=start.cost+(mount?16000+(boardWalk.get(mount)??distance(origin,mount))*8:0);
+      if(g>=(best.get(start.node.index)??Infinity))continue;
+      best.set(start.node.index,g);
+      open.push({...start,g,cost:g+distance(start.node,parking),previous:null,mount});
+    }
+    let winner=null,finish=null,limit=Infinity;
+    while(true){
+      const current=open.pop();
+      if(!current||current.cost>=limit)break;
+      if(current.g!==best.get(current.node.index))continue;
+      const end=ends.get(current.node.index);
+      if(end&&current.g+end.cost<limit){limit=current.g+end.cost;winner=current;finish=end.end;}
+      for(const edge of current.node.out){
+        if(edge.w*unit<4)continue;
+        const node=roadNodes[edge.to],g=current.g+edge.d+
+          (avoid.some(p=>nearestOnRoad(p.x,p.y,[current.node.x,current.node.y,node.x,node.y]).d<65)?1400:0);
+        if(g>=(best.get(edge.to)??Infinity))continue;
+        const key=current.node.index*roadNodes.length+edge.to;
+        if(!carEdges.has(key))carEdges.set(key,carLinkClear(current.node,node));
+        if(!carEdges.get(key))continue;
+        best.set(edge.to,g);
+        open.push({node,g,cost:g+distance(node,parking),previous:current});
+      }
+    }
+    return {winner,finish};
   }
-  if(!winner)return transfer?null:carRoute(origin,target,avoid,queue,endpoints,true);
+  let winner=null,finish=null;
+  for(let pass=0;pass<12;pass++){
+    ({winner,finish}=search());
+    if(!winner||!walk)break;
+    let first=winner,longer=false;
+    while(first.previous)first=first.previous;
+    if(first.mount&&!boardWalk.has(first.mount)){
+      const straight=distance(origin,first.mount),real=walk.board(origin,first.mount);
+      boardWalk.set(first.mount,Number.isFinite(real)?Math.max(straight,real):unreachable(straight));
+      if(!(real<=straight+2/unit))longer=true;
+    }
+    if(!arriveWalk.has(finish)){
+      const straight=distance(finish.projection,target),real=walk.arrive(finish.projection,target);
+      arriveWalk.set(finish,Number.isFinite(real)?Math.max(straight,real):unreachable(straight));
+      if(!(real<=straight+2/unit))longer=true;
+    }
+    if(!longer)break;
+  }
+  if(!winner)return transfer?null:carRoute(origin,target,avoid,queue,endpoints,true,walk);
   const path=[finish.projection];
   let mount=null;
   for(let item=winner;item;item=item.previous){

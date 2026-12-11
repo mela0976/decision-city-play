@@ -87,7 +87,7 @@
   top: 0.3rem;
   left: calc(100% + 0.7rem);
   writing-mode: vertical-rl;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   font-weight: 400;
   letter-spacing: 0.42em;
   color: var(--muted);
@@ -98,9 +98,12 @@
   --glow: var(--sunset);
 }
 
+/* 第七輪記憶體：只填前段（backwards）。閃完的樣子就是原本的不透明，畫面相同；原本 both 讓四個字閃完之後
+   仍算「透明度動畫中」，一直各自獨立成層，連帶蓋在上面的右上角、英文直排也被拆成層
+   （1440×900@2 實測標題畫面磚塊 53 → 35 MB，tests/evidence/perf/r7-mem-experiments.json）。 */
 @media (prefers-reduced-motion: no-preference) {
   .sign {
-    animation: neon-on 1.3s steps(1, end) both;
+    animation: neon-on 1.3s steps(1, end) backwards;
   }
 
   .sign--2 {
@@ -118,15 +121,6 @@
   .logo.is-tapped .sign {
     animation: neon-tap 0.22s steps(1, end);
   }
-}
-
-/* P1 perf：開機時先畫的標題換成遊戲接手的同一張，不再淡入、霓虹不再亮一次 */
-.title.is-instant .sign {
-  animation: none;
-}
-
-.title.is-instant .art img {
-  transition: none;
 }
 
 @keyframes neon-on {
@@ -197,7 +191,7 @@
   background: var(--panel);
   border: 1px solid var(--line);
   border-inline-start: 2px solid var(--red);
-  backdrop-filter: blur(8px);
+  backdrop-filter: var(--glass);
 }
 
 .title-error span {
@@ -212,7 +206,7 @@
   padding: 0.15rem 0.7rem;
   border: 1px solid var(--stone);
   color: var(--stone);
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   letter-spacing: 0.12em;
 }
 
@@ -464,7 +458,7 @@
   grid-template-columns: 1fr 1fr;
   gap: 0.3rem 0.7rem;
   margin-block-start: 0.3rem;
-  font-size: 0.82rem;
+  font-size: var(--fs-xs);
 }
 
 .role-meters li {
@@ -503,7 +497,7 @@
 }
 
 .role-team {
-  font-size: 0.86rem;
+  font-size: var(--fs-sm);
   color: var(--accent);
   letter-spacing: 0.08em;
 }
@@ -557,7 +551,7 @@
   }
 
   .role-meters {
-    font-size: 0.9rem;
+    font-size: var(--fs-sm);
   }
 
   /* 數值改成「名稱 數字」同一行，文字區只佔卡片下半，上半留給人物 */
@@ -728,7 +722,7 @@
 
 .report-facts dt {
   align-self: end;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   letter-spacing: 0.14em;
   color: var(--muted);
 }
@@ -750,7 +744,7 @@
   border: 1px solid var(--line);
   text-align: center;
   font-family: var(--mono);
-  font-size: 0.82rem;
+  font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1105,7 +1099,7 @@
   block-size: 1.4rem;
   border: 1px solid var(--line-strong);
   border-radius: 50%;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 
 .year-state.is-done {
@@ -1321,5 +1315,219 @@
     padding-block: 0.35rem;
     padding-inline: 0.5rem;
     line-height: 1.2;
+  }
+}
+
+/* ── 選角（橫放手機）：六張卡並排時每張只有一百多像素寬，職稱被裁掉、數值名稱疊在一起。
+   改成和直向一樣左右滑動的卡片（滑到中間那張就是選中的），卡片上留職稱與起始數值，一句話介紹看下面的說明 ── */
+@media (max-height: 480px) and (orientation: landscape) {
+  .roles-row {
+    display: flex;
+    justify-content: flex-start;
+    margin-inline: calc(var(--edge) * -1);
+    padding-inline: calc((100% - min(36vw, 18rem)) / 2);
+    overflow: auto hidden;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+
+  .roles-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .role-card {
+    flex: 0 0 min(36vw, 18rem);
+    block-size: 100%;
+    padding: 0.5rem 0.7rem;
+    scroll-snap-align: center;
+  }
+
+  .role-tagline {
+    display: none;
+  }
+
+  .role-meters {
+    margin-block-start: 0.1rem;
+    font-size: var(--fs-sm);
+  }
+
+  .role-meters li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.4rem;
+  }
+
+  .role-meters li > :nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  /* 說明不截成兩行：放不下就在自己的框裡捲 */
+  .role-intro {
+    display: block;
+    overflow: visible;
+  }
+
+  .role-detail {
+    max-block-size: 34dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}
+
+/* 直向手機：卡片上的一句話最多三行（兩行會把較長的那幾句截掉） */
+@media (orientation: portrait), (max-width: 700px) {
+  .role-tagline {
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+}
+
+/* 手機上的成績單：一格一格的年份省掉（上面的「提案頁數」已經有數字），阿嬤模組字放大後整張仍放得進一個畫面 */
+@media (max-width: 700px) {
+  .report-books {
+    display: none;
+  }
+}
+
+/* ── 結局：內容比畫面高時整頁捲動；小螢幕的成績單收成緊湊格 ── */
+
+/* 結局圖是固定不動的背景，內容捲動時上下緣淡出（base.css 的 [data-more]）。淡出的地方要露出同一個底色，外層也鋪上 */
+#screen:has(> .ending) {
+  background: var(--ink);
+}
+
+/* 結局圖鋪滿整個畫面（position: fixed）：手指按在圖上拖（兩欄中間的空隙、字的旁邊）時，瀏覽器找捲動對象是順著定位的祖先找，
+   找不到這一層，整頁就拖不動。圖不接觸控，手勢落到捲動層本身 */
+.ending-art {
+  pointer-events: none;
+}
+
+/* 鍵盤操作時底部有提示列：捲動範圍只到提示列上緣（和抉擇、單據一樣），字不會鑽到提示列後面，下緣的淡出也看得到。
+   結局圖是 fixed 的，照樣鋪到最底 */
+#stage:not([data-hint="off"]) .ending {
+  inset-block-end: calc(var(--bottom) + var(--hint-h));
+  padding-block-end: 0.5rem;
+}
+
+/* 手機（直向與橫放）：四項數值排成一列，和街上 HUD 同一種排法（名稱在上、數字在下、底下一條），比兩列兩欄少一列高度。
+   每欄先照自己的名稱寬度排，剩下的寬度再平分：英文的 Client Trust 不會壓到隔壁 */
+@media (max-width: 700px), (max-height: 480px) and (orientation: landscape) {
+  .report-meters {
+    grid-template-columns: repeat(4, auto);
+    gap: 0 0.7rem;
+  }
+
+  .report-meters li {
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
+  }
+
+  .report-meters .m-name {
+    font-size: var(--fs-xs);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .report-meters .m-num {
+    line-height: 1.2;
+  }
+}
+
+/* 橫放手機：等第的印章排在標題旁邊（和直向一樣），故事那一欄少一列高度；
+   票根的「成績單」字距收窄，和職稱排得進同一行；支線統計的數字收小一號，盡量排成一行 */
+@media (max-height: 480px) and (orientation: landscape) {
+  .ending-story {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.8rem;
+  }
+
+  .ending-story > .stamp--grade {
+    margin: 0;
+  }
+
+  .ending-story > :is(.ending-text, .ending-note) {
+    grid-column: 1 / -1;
+  }
+
+  .report .ticket-kind {
+    letter-spacing: 0.12em;
+  }
+
+  .report-side {
+    gap: 0.2rem 0.3rem;
+    letter-spacing: 0;
+  }
+
+  .report-side b {
+    margin-inline-end: 0.3rem;
+    font-size: 1rem;
+  }
+
+  .report-facts dt {
+    letter-spacing: 0.02em;
+  }
+}
+
+/* 成績單的支線統計：名稱與數字是一組，整組一起換行 */
+.report-side-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4em;
+  white-space: nowrap;
+}
+
+/* 手機：事實格每欄照自己的標籤寬度排，剩下的寬度再平分——英日文的標籤（Quiz Accuracy、クイズ正答率）不必折成兩行 */
+@media (max-width: 700px), (max-height: 480px) and (orientation: landscape) {
+  .report-facts {
+    grid-auto-columns: auto;
+  }
+}
+
+/* 標題與按鈕折行時兩行長度相近，不留一個字在第二行；日文照文節斷行（支援的瀏覽器） */
+.ending h2,
+.report-actions .btn {
+  text-wrap: balance;
+}
+
+:root:lang(ja) :is(.ending h2, .report-actions .btn, .report-facts dt) {
+  word-break: auto-phrase;
+}
+
+/* 小的直向手機：成績單的兩顆按鈕 48px 就夠按，不必再加高；列距與故事行距收一點 */
+@media (max-width: 700px) and (max-height: 720px) {
+  .report {
+    gap: 0.4rem;
+  }
+
+  .report .btn--big {
+    min-block-size: var(--tap);
+  }
+
+  .ending-text {
+    line-height: 1.4;
+  }
+}
+
+/* 選角的卡片：滑鼠移上去框線也亮一點（立繪恢復原色之外） */
+.role-card:hover {
+  border-color: var(--line-strong);
+}
+
+.role-card[aria-pressed="true"]:hover {
+  border-color: var(--accent);
+}
+
+/* 橫放手機的成績單：按鈕的字不折行（上面的 text-wrap: balance 會把不折行一起改掉，這裡排在後面蓋回來），
+   單據兩側留白收一點，支線統計的兩組排得進同一行 */
+@media (max-height: 480px) and (orientation: landscape) {
+  .report-actions .btn {
+    white-space: nowrap;
+  }
+
+  .report > :not(.ticket-stub) {
+    margin-inline: 0.8rem;
   }
 }

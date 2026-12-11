@@ -1,16 +1,23 @@
-import * as T from '../vendor/three.module.min.js?v=3501bbea';
-import {buildings,roadAt,metersPerUnit as unit} from '../world.mjs?v=3501bbea';
-import {placeFrontage,placeRoof} from './frontage.js?v=3501bbea';
-import {hash} from './city-primitives.js?v=3501bbea';
-import {commercialDistrict} from '../neon-districts.mjs?v=3501bbea';
-import {addApartmentRoof,oldFacade} from './buildings-old.js?v=3501bbea';
-import {isTowerBlock} from '../tower-structures.mjs?v=3501bbea'; // A23 towers
-import {podiumFace,shellHeight,towerFacade} from './buildings-tower.js?v=3501bbea'; // A23 towers
+import * as T from '../vendor/three.module.min.js?v=13a65466';
+import {buildings,roadAt,metersPerUnit as unit,worldSignature} from '../world.mjs?v=13a65466';
+import {decisions,signature} from '../data/baked.mjs?v=13a65466'; // R2 boot
+import {placeFrontage,placeRoof} from './frontage.js?v=13a65466';
+import {hash} from './city-primitives.js?v=13a65466';
+import {commercialDistrict} from '../neon-districts.mjs?v=13a65466';
+import {addApartmentRoof,oldFacade} from './buildings-old.js?v=13a65466';
+import {isTowerBlock} from '../tower-structures.mjs?v=13a65466'; // A23 towers
+import {podiumFace,shellHeight,towerFacade} from './buildings-tower.js?v=13a65466'; // A23 towers
 
 // The two mapped Songshan warehouses and the preservation block at Four Four South Village.
 const historicFootprints=new Map([[228920407,'studio'],[228920409,'studio'],[441377762,'village'],[1131522120,'museum']]);
-export function addBuildings({neon,oldBatch,oldRoofDetailBatch,oldStoreDetailBatch,towerBatch,oldInstance,towerInstance,storeBatch,storeInstance,nightInstance,textWall,storefrontAt,sign,materials,landmark}) {
+// P3：generator。每處理一小批建物就 yield 一次，讓呼叫端決定要不要把主執行緒讓出去（見 render.js 的 createRendererAsync）；
+// 一口氣跑完（截圖工具）時結果與原本的一般函式完全相同。
+export function* addBuildings({neon,oldBatch,oldRoofDetailBatch,oldStoreDetailBatch,towerBatch,oldInstance,towerInstance,storeBatch,storeInstance,nightInstance,textWall,storefrontAt,sign,materials,landmark}) {
+  let batchCount=0;
+  // R2 boot：門面零件的淨空查詢（見 frontage.js）。有沒有招牌排版（neon）會改變哪些面算臨街，所以記在簽章裡。
+  const decide=decisions('frontages',signature().text(worldSignature).add(neon?1:0).done());
   for(const b of buildings) {
+    if(++batchCount%16===0)yield;
     const batch=b.modern?towerBatch:oldBatch,instance=b.modern?towerInstance:oldInstance;
     const localShape=historicFootprints.get(b.osmId);
     if((b.shape||localShape) && landmark(localShape?{...b,shape:localShape}:b))continue;
@@ -136,7 +143,7 @@ export function addBuildings({neon,oldBatch,oldRoofDetailBatch,oldStoreDetailBat
         const mark=sign(...args);
         if(mark.userData.vertical)mark.userData.suppressWith=materials[frontage.kind];
       };
-      placeFrontage(b,frontage.a,frontage.c,frontage.face,{instance:storeInstance,sign:storefrontSign,managed:!!neon}); // A24c
+      placeFrontage(b,frontage.a,frontage.c,frontage.face,{instance:storeInstance,sign:storefrontSign,managed:!!neon,decide}); // A24c
       if(b.modern){
         const {a,c,face,length}=frontage,height=Math.min(4.9,h-.05),width=Math.min(length,37);
         const dx=(c.x-a.x)/length,dz=(c.y-a.y)/length,[nx,nz]=face;
@@ -162,4 +169,5 @@ export function addBuildings({neon,oldBatch,oldRoofDetailBatch,oldStoreDetailBat
       if(!b.residential)placeRoof(b,x,z,instance);
     }
   }
+  decide.end();
 }
