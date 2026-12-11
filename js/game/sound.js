@@ -6,8 +6,8 @@
 //   · 記憶體：全部用 <audio> 串流，不把整首解碼成 AudioBuffer（一首 45 秒立體聲解開約 16 MB）。
 //     配樂同時最多兩首（交叉淡化那半秒），語音播完就清空來源；播放器重複使用，一整局建立的數量是固定的。
 
-import { synth, canSynth } from './audio.js?v=13a65466';
-import { LANG } from './lang.js?v=13a65466';
+import { synth, canSynth } from './audio.js?v=49a66a1c';
+import { LANG } from './lang.js?v=49a66a1c';
 
 const FADE_SEC = 0.5;
 const DUCK_LEVEL = 0.28;

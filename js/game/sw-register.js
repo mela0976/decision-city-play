@@ -1,5 +1,5 @@
 // 註冊 Service Worker（根目錄的 sw.js）：再次造訪時程式與素材直接從 Cache Storage 拿，離線也開得了標題。
-// 用法（js/main.js）：import { registerServiceWorker } from './game/sw-register.js?v=13a65466'; registerServiceWorker();
+// 用法（js/main.js）：import { registerServiceWorker } from './game/sw-register.js?v=49a66a1c'; registerServiceWorker();
 //
 //   · 只在發布版註冊（js/game/version.js 的 VERSION 不是 dev）。本機開發預設不註冊，免得改了檔案卻被快取騙；
 //     要在本機試：網址加 ?sw=1。
@@ -9,7 +9,7 @@
 //   · 等頁面載完、瀏覽器有空才註冊，不跟開機搶網路與 CPU。
 //   · 第一次造訪時頁面先載、Service Worker 後到，已經載過的檔案沒經過它；註冊好之後把載過的網址交給它補存。
 
-import { VERSION } from './version.js?v=13a65466';
+import { VERSION } from './version.js?v=49a66a1c';
 
 const CACHE_PREFIX = 'decision-city-';
 /** 和 tools/version_modules.py 加在模組網址上的 ?v= 同一個寫法（只留英數字）；sw.js 用它當快取的版本。 */

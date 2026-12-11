@@ -1,8 +1,8 @@
 // Projecting blades, enamel fascias and illustrated lightboxes share one printed atlas.
-import * as T from '../vendor/three.module.min.js?v=13a65466';
-import {createSignLayout,mallFaces} from './sign-layout.mjs?v=13a65466';
-import {shapes,TextureLoader} from './city-primitives.js?v=13a65466';
-import {releaseSource} from './gpu-only.js?v=13a65466';
+import * as T from '../vendor/three.module.min.js?v=49a66a1c';
+import {createSignLayout,mallFaces} from './sign-layout.mjs?v=49a66a1c';
+import {shapes,TextureLoader} from './city-primitives.js?v=49a66a1c';
+import {releaseSource} from './gpu-only.js?v=49a66a1c';
 
 const tradeLights=['#ffa259','#ffe8ca','#91b4ff','#ffd56e','#ff9d87','#dce7ff','#92d8be','#9abaff'];
 const boutiqueLights=['#ff8a85','#7fd9cd','#ffad6c','#b8a5ec','#ff8e9b','#aad493','#edbf77','#82ccd9'];

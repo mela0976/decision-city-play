@@ -3,8 +3,8 @@
 // options 每筆：{ text, feedback, insight, isGrandma, bonusLabel, hint }
 // onPick(option) 由遊戲層結算，回傳 { deltas, bonusLabel }。
 
-import { h, fill, interaction, formatDelta, arrowFocus, scrollCue } from '../dom.js?v=13a65466';
-import { T, METER_IDS, METER_NAMES } from '../strings.js?v=13a65466';
+import { h, fill, interaction, formatDelta, arrowFocus, scrollCue } from '../dom.js?v=49a66a1c';
+import { T, METER_IDS, METER_NAMES } from '../strings.js?v=49a66a1c';
 
 export function deltaChips(deltas, className = 'chips') {
   const items = METER_IDS.filter((id) => deltas?.[id]).map((id) => {

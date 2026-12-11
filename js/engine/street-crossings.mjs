@@ -1,7 +1,7 @@
 // A24. Coordinates use world units; crosswalk, stop and box distances are metres
 // from the OSM arm's anchor, including on divided carriageways.
-import {roads,roadNodes,toWorld,roadAt,metersPerUnit as unit,worldSignature} from './world.mjs?v=13a65466';
-import {breathe,decisions,signature} from './data/baked.mjs?v=13a65466'; // R2 boot
+import {roads,roadNodes,toWorld,roadAt,metersPerUnit as unit,worldSignature} from './world.mjs?v=49a66a1c';
+import {breathe,decisions,signature} from './data/baked.mjs?v=49a66a1c'; // R2 boot
 await breathe(); // R2 boot：模組頂層的長計算之間把主執行緒讓出去（見 data/baked.mjs）
 import tagged from './data/xinyi-signals.json' with {type:'json'};
 

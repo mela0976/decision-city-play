@@ -1,4 +1,5 @@
-import {InterleavedBuffer,InterleavedBufferAttribute} from '../vendor/three.module.min.js?v=13a65466';
+import {InterleavedBuffer,InterleavedBufferAttribute} from '../vendor/three.module.min.js?v=49a66a1c';
+import {queued} from './net-queue.js?v=49a66a1c';
 // P3 memory：幾何上傳到 GPU 之後，Three.js 預設仍留著 CPU 端的陣列（頂點、索引、實例矩陣），等於每份幾何佔兩份記憶體。
 // 這裡把「上傳後就不再讀」的陣列在上傳完成時放掉。只能用在：
 //   · 不做射線檢測、不再改內容（needsUpdate）的靜態幾何；
@@ -138,9 +139,11 @@ function imageElement(blob,doc){
   });
 }
 export async function loadTextureCanvas(url,{shrink=0,maxSize=0,doc=globalThis.document}={}){
-  const response=await fetch(url);
-  if(!response.ok)throw new Error('texture '+response.status+' '+url);
-  const blob=await response.blob();
+  const blob=await queued(async()=>{ // 排隊下載（net-queue.js）：不和聲音搶頻寬
+    const response=await fetch(url);
+    if(!response.ok)throw new Error('texture '+response.status+' '+url);
+    return response.blob();
+  });
   if(!shrink&&!maxSize&&await hasAlpha(blob))return imageElement(blob,doc);
   let bitmap=await createImageBitmap(blob);
   let w=bitmap.width,h=bitmap.height;

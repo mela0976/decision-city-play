@@ -2,7 +2,7 @@
 // 沒有東西可寫（或玩家關了操作提示）時整列收掉，#stage 的 data-hint 設成 off：CSS 把留給提示的那一列高度（--hint-h）歸零，
 // 按鈕與內容往下用滿。臨時提醒（setNote）不佔那一列，浮在畫面上。
 
-import { h, fill, mirrorStage } from '../dom.js?v=13a65466';
+import { h, fill, mirrorStage } from '../dom.js?v=49a66a1c';
 
 export function createHint({ root, stage }) {
   // 提示列是最早建立的介面元件（標題出現之前）：面板開著時要把它藏起來，藏不藏看 body 上的 data-sheet，順手在這裡接上

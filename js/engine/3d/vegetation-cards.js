@@ -1,5 +1,5 @@
-import * as T from '../vendor/three.module.min.js?v=13a65466';
-import {canvasTexture,color,matrix,shapes,TextureLoader} from './city-primitives.js?v=13a65466';
+import * as T from '../vendor/three.module.min.js?v=49a66a1c';
+import {canvasTexture,color,matrix,shapes,TextureLoader} from './city-primitives.js?v=49a66a1c';
 
 const atlasSlots={leaf:0,pod:1,hedge:2,autumn:3};
 const hedgeFaces=[

@@ -1,8 +1,8 @@
-import * as T from '../vendor/three.module.min.js?v=13a65466';
-import {water,riverWidthMeters,width,height,metersPerUnit as unit,roadAt,wuxingBounds,toWorld} from '../world.mjs?v=13a65466';
-import {createBasin} from './basin.js?v=13a65466';
-import {canvasTexture,hash,matrix,color,shapes,phoneMemory} from './city-primitives.js?v=13a65466';
-import {releaseSource} from './gpu-only.js?v=13a65466'; // P3 memory：畫一次就不再改的畫布貼圖，上傳後放掉畫布像素
+import * as T from '../vendor/three.module.min.js?v=49a66a1c';
+import {water,riverWidthMeters,width,height,metersPerUnit as unit,roadAt,wuxingBounds,toWorld} from '../world.mjs?v=49a66a1c';
+import {createBasin} from './basin.js?v=49a66a1c';
+import {canvasTexture,hash,matrix,color,shapes,phoneMemory} from './city-primitives.js?v=49a66a1c';
+import {releaseSource} from './gpu-only.js?v=49a66a1c'; // P3 memory：畫一次就不再改的畫布貼圖，上傳後放掉畫布像素
 import landuse from '../data/xinyi-landuse.json' with { type:'json' };
 
 export const riversideCycleways=[ // A23 actors share the rendered OSM cycle paths.

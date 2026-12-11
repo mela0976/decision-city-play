@@ -6,7 +6,7 @@
 // - 觸控：按鈕就在畫面上，「點一下 繼續」這類字不寫；只留看不出來的狀態（紅燈停等、動搖桿取消、右下動作鈕現在會做什麼）。
 // 沒東西可寫時提示列整列收掉，底部那一列高度還給畫面。
 
-import { T, KEY, HINT } from './strings.js?v=13a65466';
+import { T, KEY, HINT } from './strings.js?v=49a66a1c';
 
 // A24 the engine publishes wait transitions on its canvas before refreshing the ride hint.
 let waitingForSignal=false;

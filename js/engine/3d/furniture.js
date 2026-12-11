@@ -1,10 +1,10 @@
-import {placeTree} from './vegetation.js?v=13a65466';
-import {hash} from './city-primitives.js?v=13a65466';
-import {crossings} from '../street-crossings.mjs?v=13a65466';
-import {carriagewayAt} from '../sidewalks.mjs?v=13a65466';
-import {placedPoles} from '../signal-poles.mjs?v=13a65466';
-import {roads,locations,inBuilding,roadAt,roadOptions,toWorld,random,worldContact,metersPerUnit as unit,worldSignature} from '../world.mjs?v=13a65466';
-import {decisions,signature} from '../data/baked.mjs?v=13a65466'; // R2 boot
+import {placeTree} from './vegetation.js?v=49a66a1c';
+import {hash} from './city-primitives.js?v=49a66a1c';
+import {crossings} from '../street-crossings.mjs?v=49a66a1c';
+import {carriagewayAt} from '../sidewalks.mjs?v=49a66a1c';
+import {placedPoles} from '../signal-poles.mjs?v=49a66a1c';
+import {roads,locations,inBuilding,roadAt,roadOptions,toWorld,random,worldContact,metersPerUnit as unit,worldSignature} from '../world.mjs?v=49a66a1c';
+import {decisions,signature} from '../data/baked.mjs?v=49a66a1c'; // R2 boot
 
 const marketApproach=toWorld(25.02960,121.55408);
 const studioEntrance=toWorld(25.04509,121.55910);

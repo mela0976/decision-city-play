@@ -1,5 +1,5 @@
-import * as T from '../vendor/three.module.min.js?v=13a65466';
-import {loadTextureCanvas} from './gpu-only.js?v=13a65466';
+import * as T from '../vendor/three.module.min.js?v=49a66a1c';
+import {loadTextureCanvas} from './gpu-only.js?v=49a66a1c';
 
 export function canvasTexture(doc,w,h,paint) {
   const canvas=doc.createElement('canvas');

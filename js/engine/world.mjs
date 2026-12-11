@@ -1,6 +1,6 @@
 import packed from './data/xinyi-osm.pack.json' with { type:'json' };
 import ecologyPond from './data/xinyi-ecology-pond.json' with { type:'json' };
-import {breathe,decisions,signature} from './data/baked.mjs?v=13a65466'; // R2 boot
+import {breathe,decisions,signature} from './data/baked.mjs?v=49a66a1c'; // R2 boot
 
 // R2 boot：開機讀的是重新編碼過的 xinyi-osm.pack.json（tools/map/pack-osm.mjs：一欄一個陣列、座標存整數差值，
 // gzip 後少約四成）。這裡還原成與 xinyi-osm.json 相同的結構；座標 整數/1e7 與原檔的浮點數逐位元相同。

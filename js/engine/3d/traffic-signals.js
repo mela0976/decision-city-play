@@ -1,9 +1,9 @@
-import * as T from '../vendor/three.module.min.js?v=13a65466';
-import {canvasTexture,shapes,mobileTextures} from './city-primitives.js?v=13a65466';
-import {freeBuffer,releaseSource} from './gpu-only.js?v=13a65466'; // P3 memory
-import {warm} from './idle-work.js?v=13a65466';
-import {crossings,signalState} from '../street-crossings.mjs?v=13a65466';
-import {placedPoles} from '../signal-poles.mjs?v=13a65466';
+import * as T from '../vendor/three.module.min.js?v=49a66a1c';
+import {canvasTexture,shapes,mobileTextures} from './city-primitives.js?v=49a66a1c';
+import {freeBuffer,releaseSource} from './gpu-only.js?v=49a66a1c'; // P3 memory
+import {warm} from './idle-work.js?v=49a66a1c';
+import {crossings,signalState} from '../street-crossings.mjs?v=49a66a1c';
+import {placedPoles} from '../signal-poles.mjs?v=49a66a1c';
 
 // 燈桿位置見 signal-poles.mjs：落在車道上的會先移到路外，繪製和碰撞用同一份
 const poles=placedPoles;

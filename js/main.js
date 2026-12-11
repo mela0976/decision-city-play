@@ -1,20 +1,20 @@
 // 進入點：讀素材清單與內容（?fixtures=1 用假資料；真的內容讀不到時在標題畫面顯示可重試的錯誤），建立遊戲、顯示標題；
 // 引擎在背景載入（真的載不到或 ?mock=1 就用假引擎），好了再接到遊戲上。
 
-import { installErrorGuard } from './game/errors.js?v=13a65466';
-import { installCrashNotice } from './game/crash-notice.js?v=13a65466';
-import { VERSION } from './game/version.js?v=13a65466';
-import { registerServiceWorker } from './game/sw-register.js?v=13a65466';
-import { loadAssets } from './game/assets.js?v=13a65466';
-import { loadContent } from './game/content.js?v=13a65466';
-import { createStore, chooseMemTier, highQuality, takeResumeAfterReload } from './game/save.js?v=13a65466';
-import { createSound, voiceKey } from './game/sound.js?v=13a65466';
-import { Game } from './game/game.js?v=13a65466';
-import { showTitle } from './game/ui/title.js?v=13a65466';
-import { createHint } from './game/ui/hint.js?v=13a65466';
-import { hintFor } from './game/hints.js?v=13a65466';
-import { T, LANG } from './game/strings.js?v=13a65466';
-import { createBootProgress } from './game/boot-progress.js?v=13a65466';
+import { installErrorGuard } from './game/errors.js?v=49a66a1c';
+import { installCrashNotice } from './game/crash-notice.js?v=49a66a1c';
+import { VERSION } from './game/version.js?v=49a66a1c';
+import { registerServiceWorker } from './game/sw-register.js?v=49a66a1c';
+import { loadAssets } from './game/assets.js?v=49a66a1c';
+import { loadContent } from './game/content.js?v=49a66a1c';
+import { createStore, chooseMemTier, highQuality, takeResumeAfterReload } from './game/save.js?v=49a66a1c';
+import { createSound, voiceKey } from './game/sound.js?v=49a66a1c';
+import { Game } from './game/game.js?v=49a66a1c';
+import { showTitle } from './game/ui/title.js?v=49a66a1c';
+import { createHint } from './game/ui/hint.js?v=49a66a1c';
+import { hintFor } from './game/hints.js?v=49a66a1c';
+import { T, LANG } from './game/strings.js?v=49a66a1c';
+import { createBootProgress } from './game/boot-progress.js?v=49a66a1c';
 
 const params = new URLSearchParams(window.location.search);
 const opts = {
@@ -145,7 +145,7 @@ async function loadEngine() {
   if (!opts.mock) {
     try {
       progress.start('code');
-      const mod = await import('./engine/index.js?v=13a65466');
+      const mod = await import('./engine/index.js?v=49a66a1c');
       progress.done('code');
       progress.start('city');
       const engine = await mod.createEngine({ canvas: els.canvas, minimapCanvas: els.minimap });
@@ -160,7 +160,7 @@ async function loadEngine() {
   }
   // 玩家可能正看著載入畫面等這一步（已經走到要上街了）：步驟寫「建立城市」
   progress.start('city');
-  const mock = await import('./game/dev/mock-engine.js?v=13a65466');
+  const mock = await import('./game/dev/mock-engine.js?v=49a66a1c');
   const engine = await mock.createEngine({ canvas: els.canvas, minimapCanvas: els.minimap });
   progress.done('code');
   progress.done('city');
@@ -178,7 +178,7 @@ function reclaimAfterRolePick() {
     const now = els.stage.dataset.phase;
     if (last === 'select' && now !== 'select') {
       watch.disconnect();
-      setTimeout(() => import('./engine/3d/gpu-only.js?v=13a65466').then((m) => m.reclaimNow()).catch(() => {}), 0);
+      setTimeout(() => import('./engine/3d/gpu-only.js?v=49a66a1c').then((m) => m.reclaimNow()).catch(() => {}), 0);
     }
     last = now;
   });
@@ -260,7 +260,7 @@ async function boot() {
     }
     if (content.source === 'fixtures') {
       // 假資料自帶一份極短的測試音，讓聲音的行為（該播、該停）在沒有正式音檔時也驗得到。
-      const { buildFixtureAudio } = await import('./game/dev/fixtures/audio.js?v=13a65466');
+      const { buildFixtureAudio } = await import('./game/dev/fixtures/audio.js?v=49a66a1c');
       assets.setAudio(buildFixtureAudio(content, voiceKey));
     }
 
@@ -286,7 +286,7 @@ async function boot() {
     // 在選單切換畫質會重新載入頁面：載入後直接接續存檔，不停在標題（和按「繼續」一樣，回到最近的存檔點）
     if (takeResumeAfterReload() && game.committed?.roleId) game.continueRun();
     if (opts.debug) {
-      const { mountDebug } = await import('./game/ui/debug.js?v=13a65466');
+      const { mountDebug } = await import('./game/ui/debug.js?v=49a66a1c');
       mountDebug({ game, content });
       window.__DC_GAME__ = game;
     }

@@ -1,7 +1,7 @@
-import {createRenderer as create2D} from './2d/render.js?v=13a65466';
-import {googleKey,probeGoogle} from './google-session.js?v=13a65466';
-import {createSimulation} from './simulation.js?v=13a65466';
-import {breathe} from './data/baked.mjs?v=13a65466'; // R2 boot
+import {createRenderer as create2D} from './2d/render.js?v=49a66a1c';
+import {googleKey,probeGoogle} from './google-session.js?v=49a66a1c';
+import {createSimulation} from './simulation.js?v=49a66a1c';
+import {breathe} from './data/baked.mjs?v=49a66a1c'; // R2 boot
 
 function layerFor(canvas) {
   const layer=canvas.ownerDocument.createElement('canvas');
@@ -39,7 +39,7 @@ export async function createEngine({canvas,minimapCanvas}) {
     try {
       // R2 boot：遠景資料不擋開機（見 3d/far-city.js）；要在 3D 模組第一次載入之前設好
       globalThis.__DC_LAZY_FAR_CITY__=true;
-      const {createRendererAsync}=await import('./3d/render.js?v=13a65466');
+      const {createRendererAsync}=await import('./3d/render.js?v=49a66a1c');
       const context=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'});
       if (!context) throw Error('WebGL 2 unavailable');
       failureContext=true;
@@ -52,7 +52,7 @@ export async function createEngine({canvas,minimapCanvas}) {
         const probe=await probeGoogle(key);
         if(!probe.ok){canvas.dataset.engineReason=probe.reason;return null;}
         try{
-          const {createGoogleLayer}=await import('./3d/google.js?v=13a65466');
+          const {createGoogleLayer}=await import('./3d/google.js?v=49a66a1c');
           return createGoogleLayer(...args,probe);
         }catch{
           canvas.dataset.engineReason='Google 圖磚載入器不可使用';
@@ -74,7 +74,7 @@ export async function createEngine({canvas,minimapCanvas}) {
       // （見 3d/gpu-only.js 的 reclaimNow；?reclaim=0 關掉）：之後序幕插畫與開場影片進來時，renderer 行程少七八十 MB。
       // 高畫質不做：這一下要停 100 ms 以上，而且排在交出引擎之前，電腦上「引擎就緒」會晚兩三百毫秒。
       // 第四輪記憶體起預設的標準級（電腦也是）都做。
-      if(query.get('reclaim')!=='0'&&(await import('./3d/city-primitives.js?v=13a65466')).mobileTextures){(await import('./3d/gpu-only.js?v=13a65466')).reclaimNow();await breathe();}
+      if(query.get('reclaim')!=='0'&&(await import('./3d/city-primitives.js?v=49a66a1c')).mobileTextures){(await import('./3d/gpu-only.js?v=49a66a1c')).reclaimNow();await breathe();}
       canvas.dataset.engine='stylized';
       // 量測用（?memDebug）：tests/evidence/perf/stream-speed.mjs 掛上 __dcPlayer 後，畫面用的主角位置換成它回傳的那一個
       // （模擬每秒 200–300 公尺的自動前往，看區塊串流撐不撐得住）；模擬本身的主角不動。一般遊戲沒有這個掛勾。

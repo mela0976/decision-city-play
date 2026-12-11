@@ -1,8 +1,8 @@
 // 選單與二次確認，都用原生 <dialog>（焦點、Esc、背景失效由瀏覽器處理）。
 
-import { h, fill, arrowFocus } from '../dom.js?v=13a65466';
-import { T } from '../strings.js?v=13a65466';
-import { highQuality, switchQuality } from '../save.js?v=13a65466';
+import { h, fill, arrowFocus } from '../dom.js?v=49a66a1c';
+import { T } from '../strings.js?v=49a66a1c';
+import { highQuality, switchQuality } from '../save.js?v=49a66a1c';
 
 /**
  * 高畫質開關（第四輪記憶體）：預設畫質壓在 1 GB 以內，打開才用原本的電腦畫質。換畫質要重新載入頁面，

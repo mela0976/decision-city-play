@@ -1,7 +1,7 @@
-import {carRoute,carParking} from './drive-car.mjs?v=13a65466'; // A26
-import {crossingForNode,gateAhead,junctionById} from './street-crossings.mjs?v=13a65466'; // A24
-import {curbContact} from './sidewalks.mjs?v=13a65466';
-import {blocked,roadNodes,roadOptions,nearestOnRoad,metersPerUnit,worldContact} from './world.mjs?v=13a65466';
+import {carRoute,carParking} from './drive-car.mjs?v=49a66a1c'; // A26
+import {crossingForNode,gateAhead,junctionById} from './street-crossings.mjs?v=49a66a1c'; // A24
+import {curbContact} from './sidewalks.mjs?v=49a66a1c';
+import {blocked,roadNodes,roadOptions,nearestOnRoad,metersPerUnit,worldContact} from './world.mjs?v=49a66a1c';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const drivable=new Map();
 export function clearPath(a,b) {

@@ -1,13 +1,13 @@
-import * as T from '../vendor/three.module.min.js?v=13a65466';
-import {mobileTextures,phoneMemory} from './city-primitives.js?v=13a65466';
-import {buildings,toWorld,roadAt,width as worldWidth,height as worldDepth,metersPerUnit as unit} from '../world.mjs?v=13a65466';
-import {isTowerBlock} from '../tower-structures.mjs?v=13a65466'; // A23 towers
-import {shellHeight,towerFacade} from './buildings-tower.js?v=13a65466'; // A23 towers
-import {oldFacade} from './buildings-old.js?v=13a65466';
-import {hash} from './city-primitives.js?v=13a65466';
-import {urbanInfill} from '../infill.mjs?v=13a65466';
-import {dropAfterUpload,freeBuffer,releaseSource} from './gpu-only.js?v=13a65466'; // P3 memory
-import {later,draining} from './idle-work.js?v=13a65466';
+import * as T from '../vendor/three.module.min.js?v=49a66a1c';
+import {mobileTextures,phoneMemory} from './city-primitives.js?v=49a66a1c';
+import {buildings,toWorld,roadAt,width as worldWidth,height as worldDepth,metersPerUnit as unit} from '../world.mjs?v=49a66a1c';
+import {isTowerBlock} from '../tower-structures.mjs?v=49a66a1c'; // A23 towers
+import {shellHeight,towerFacade} from './buildings-tower.js?v=49a66a1c'; // A23 towers
+import {oldFacade} from './buildings-old.js?v=49a66a1c';
+import {hash} from './city-primitives.js?v=49a66a1c';
+import {urbanInfill} from '../infill.mjs?v=49a66a1c';
+import {dropAfterUpload,freeBuffer,releaseSource} from './gpu-only.js?v=49a66a1c'; // P3 memory
+import {later,draining} from './idle-work.js?v=49a66a1c';
 
 // R2 boot：遠景資料（far-city.json，gzip 後 242 KB）原本是靜態匯入，引擎要等它下載完才能開始執行——
 // 但遠景本來就是上街之後才在背景建的。遊戲本身（engine/index.js 設 __DC_LAZY_FAR_CITY__）改成不等：

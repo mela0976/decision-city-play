@@ -1,6 +1,6 @@
-import * as T from '../vendor/three.module.min.js?v=13a65466';
-import {mobileTextures} from './city-primitives.js?v=13a65466';
-import {freeBuffer,loadTextureCanvas,releaseSource} from './gpu-only.js?v=13a65466'; // P3 memory
+import * as T from '../vendor/three.module.min.js?v=49a66a1c';
+import {mobileTextures} from './city-primitives.js?v=49a66a1c';
+import {freeBuffer,loadTextureCanvas,releaseSource} from './gpu-only.js?v=49a66a1c'; // P3 memory
 
 // gpuOnly（一般遊戲）：法線與粗糙度圖上傳後把 CPU 端的像素放掉（每種材質 2 MB，桌機合計約 50 MB）
 export function surfaceMaps(doc,source,anisotropy,strength,gpuOnly=false){

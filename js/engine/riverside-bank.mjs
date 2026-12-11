@@ -1,6 +1,6 @@
 // Shared geometry for the Rainbow riverside promenade (metres). Ground vegetation uses it to
 // keep reeds and trees off the bike path that location-dressing.js lays along the bank.
-import {metersPerUnit as unit,water,riverWidthMeters,byId,toWorld} from './world.mjs?v=13a65466';
+import {metersPerUnit as unit,water,riverWidthMeters,byId,toWorld} from './world.mjs?v=49a66a1c';
 
 export const promenade={pathIn:24.6,pathOut:27.8,reach:105};
 let bank;

@@ -1,8 +1,9 @@
-import * as T from '../vendor/three.module.min.js?v=13a65466';
-import {GLTFLoader} from '../vendor/three-examples/loaders/GLTFLoader.js?v=13a65466';
-import {DRACOLoader} from '../vendor/three-examples/loaders/DRACOLoader.js?v=13a65466';
-import {mobileTextures,phoneMemory} from './city-primitives.js?v=13a65466';
-import {dropArraysAfterUpload,freeBuffer,releaseSource,uploadInstances} from './gpu-only.js?v=13a65466';
+import * as T from '../vendor/three.module.min.js?v=49a66a1c';
+import {GLTFLoader} from '../vendor/three-examples/loaders/GLTFLoader.js?v=49a66a1c';
+import {DRACOLoader} from '../vendor/three-examples/loaders/DRACOLoader.js?v=49a66a1c';
+import {mobileTextures,phoneMemory} from './city-primitives.js?v=49a66a1c';
+import {dropArraysAfterUpload,freeBuffer,releaseSource,uploadInstances} from './gpu-only.js?v=49a66a1c';
+import {queued} from './net-queue.js?v=49a66a1c';
 
 // P3 memory：模型內嵌的貼圖原本一律原尺寸上傳（27 張、GPU 約 117 MB，是手機上最大宗的貼圖），解碼後的點陣圖也一直留著。
 //   · 手機（觸控為主）：底色圖 1024 的縮成 512（512 的不動，路人近看仍清楚）；法線、金屬粗糙度等細節圖 512 的縮成 256。
@@ -124,9 +125,13 @@ export function createModelAssets(scene){
     const url=new URL('../../../assets/models/'+key+'.glb',import.meta.url);
     pending.add(key);
     try{
-      const answer=await fetch(url);
-      if(!answer.ok)return;
-      const file=await answer.arrayBuffer();
+      // 排隊下載（net-queue.js）；玩家的車、人物與街上常見的車插隊先到（上街第一眼看到的），公車、垃圾車排在貼圖後面
+      const high=!optionalVehicles[key];
+      const file=await queued(async()=>{
+        const answer=await fetch(url,{priority:high?'high':'low'});
+        return answer.ok?answer.arrayBuffer():null;
+      },{high});
+      if(!file)return;
       const model=await loader.parseAsync(file,new URL('.',url).href);
       // 第三輪記憶體：解析完，檔案本身與載入器切出來的資料區塊都不再讀了（各頂點屬性與貼圖已另外複製出去）。
       // 十四個模型合計 11 MB，原本要等完整回收才清得掉；這裡直接歸還。
@@ -191,6 +196,7 @@ export function createModelAssets(scene){
         dropArraysAfterUpload(geometry);
       });
       assets.set(key,{template,animations:model.animations,dimensions,bottom,batches,pool:[],used:0,figure:key.startsWith('npc_')});
+      performance.mark?.('dc-model:'+key); // 載入時間量測用（tests/evidence/perf/load-media.mjs）
     }catch{}finally{pending.delete(key);}
   }
   const defaults=Object.entries(catalog).map(([key,[axis,length]])=>load(key,axis,length));

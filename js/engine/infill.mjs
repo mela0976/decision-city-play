@@ -1,6 +1,6 @@
 import landuse from './data/xinyi-landuse.json' with {type:'json'};
-import {metersPerUnit as unit,toWorld,inWuxing,roadAt,worldContact,random,roads,locations,civicWalkway,worldSignature} from './world.mjs?v=13a65466';
-import {decisions,signature} from './data/baked.mjs?v=13a65466'; // R2 boot
+import {metersPerUnit as unit,toWorld,inWuxing,roadAt,worldContact,random,roads,locations,civicWalkway,worldSignature} from './world.mjs?v=49a66a1c';
+import {decisions,signature} from './data/baked.mjs?v=49a66a1c'; // R2 boot
 
 // Residential rings keep their original character; the wide ring covers every other gap in the map.
 const neighborhoods=[
@@ -9,7 +9,7 @@ const neighborhoods=[
   {center:toWorld(25.044,121.5596),radius:255,civic:false},
   {center:toWorld(25.0335,121.5640),radius:1150,civic:false,sparse:true},
 ];
-import {occupancy} from './collision.mjs?v=13a65466';
+import {occupancy} from './collision.mjs?v=49a66a1c';
 const civicCenter=toWorld(25.0375,121.5664);
 const walkwayHalfWidth=20/unit;
 

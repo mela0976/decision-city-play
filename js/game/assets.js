@@ -3,9 +3,9 @@
 // 這裡也管「什麼時候下載、什麼時候放掉」：背景預先下載的批次與順序、劇照的預先解碼、
 // 離開畫面的插畫釋放、切到背景或記憶體吃緊時的清理（memory）。
 
-import { h } from './dom.js?v=13a65466';
-import { LANG } from './lang.js?v=13a65466';
-import { ENGINE_MODULES, ENGINE_DATA } from './engine-preload.js?v=13a65466';
+import { h } from './dom.js?v=49a66a1c';
+import { LANG } from './lang.js?v=49a66a1c';
+import { ENGINE_MODULES, ENGINE_DATA } from './engine-preload.js?v=49a66a1c';
 
 function toneOf(key) {
   let sum = 0;
@@ -371,7 +371,7 @@ export async function loadAssets() {
     const waiting = new Map();
     let seq = 0;
     try {
-      worker = new Worker(new URL('./prefetch-worker.js?v=13a65466', import.meta.url));
+      worker = new Worker(new URL('./prefetch-worker.js?v=49a66a1c', import.meta.url));
       worker.onmessage = ({ data }) => { waiting.get(data)?.(); waiting.delete(data); };
       worker.onerror = () => { for (const done of waiting.values()) done(); waiting.clear(); worker = null; };
     } catch {
@@ -422,7 +422,10 @@ export async function loadAssets() {
         // 建城市要的：街景貼圖、模型。引擎馬上就要，現在就排進去
         // 玩家自己的車排最前：引擎現在 6 秒左右就能上街（開機運算改成讀烘焙資料之後比網路快），
         // 模型照清單順序排在貼圖後面的話，4G 上玩家的機車要到 12 秒才到，上街頭幾秒騎的是替代外形。
-        const mine = ['rider_scooter', 'grandma_scooter'].map((key) => manifest.models[key]?.src).filter(Boolean);
+        // 人物（路人、具名角色）排在玩家的車後面、街景貼圖前面：上街第一眼看到的是人，
+        // 貼圖晚到只是街面先用底色；人晚到則是一兩秒的程式替身（手機 4G 模擬實測路人上街後 1–2.4 秒才換成模型）。
+        const people = Object.keys(manifest.models).filter((key) => /^(walker|npc)_/.test(key)).sort((a, b) => b.startsWith('npc_') - a.startsWith('npc_'));
+        const mine = ['rider_scooter', 'grandma_scooter', ...people].map((key) => manifest.models[key]?.src).filter(Boolean);
         const city = [
           ...mine,
           ...images.map(([, i]) => i?.src).filter((src) => src?.startsWith('assets/tex/')),

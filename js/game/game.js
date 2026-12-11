@@ -1,39 +1,39 @@
 // 遊戲控制器：一天的推進、任務執行、數值、存檔、阿嬤模組、結局。
 // 任務、角色、題目的文字全部來自 content；這裡只有流程與規則。
 
-import { h, interaction, arrowFocus, abortError, clockToHours, hoursToClock, releaseArt } from './dom.js?v=13a65466';
-import { T, METER_IDS, METER_NAMES, PLACES, LANDMARKS, LANG } from './strings.js?v=13a65466';
-import { pickEnding, metersForEnding } from './endings.js?v=13a65466';
-import { hintFor, curbHint } from './hints.js?v=13a65466';
-import { voiceKey, voiceInfo } from './sound.js?v=13a65466';
-import { createHud } from './ui/hud.js?v=13a65466';
-import { createToasts } from './ui/toast.js?v=13a65466';
-import { showTitle } from './ui/title.js?v=13a65466';
-import { showRoleSelect } from './ui/role-select.js?v=13a65466';
-import { runDialogue } from './ui/dialogue.js?v=13a65466';
-import { runChoice } from './ui/choice.js?v=13a65466';
-import { runQuiz } from './ui/quiz.js?v=13a65466';
-import { showMissionCard, showMissionClear, showChapterCard } from './ui/mission-card.js?v=13a65466';
-import { pickWork } from './ui/side-pick.js?v=13a65466';
-import { openSideList } from './ui/side-list.js?v=13a65466';
-import { blankGain, scaleSideEffects, yearDone, openSides, sidesAt, chapterProgress, chapterRefs, sideGroups, appendixCards } from './side.js?v=13a65466';
-import { showPlaceCard } from './ui/place-card.js?v=13a65466';
-import { playCutscene } from './ui/cutscene.js?v=13a65466';
-import { showEnding } from './ui/ending.js?v=13a65466';
-import { openProposal } from './ui/proposal.js?v=13a65466';
-import { openJudge } from './ui/judge.js?v=13a65466';
-import { playLines, playPrologue, playMorning, playFeedFor, playInterlude, playFinale, proposalPages, grandmaWithUs } from './story.js?v=13a65466'; // A26
-import { openMenu, askConfirm, enableLightDismiss, soundControls } from './ui/menu.js?v=13a65466';
-import { openManual } from './ui/manual.js?v=13a65466';
-import { openElderCard } from './ui/elder-card.js?v=13a65466';
-import { langControls } from './ui/lang-switch.js?v=13a65466';
-import { createCoach } from './ui/coach.js?v=13a65466';
-import { shareResult } from './share.js?v=13a65466';
-import { VERSION } from './version.js?v=13a65466';
-import { highQuality } from './save.js?v=13a65466';
-import { placeInspirations, sweepPickups, nearestPickup, punctualBonus, INSPIRE_BRAND_EVERY, INSPIRE_BRAND } from './ride.js?v=13a65466';
-import { createInspireChip } from './ui/inspire.js?v=13a65466';
-import { showYearSelect } from './ui/year-select.js?v=13a65466';
+import { h, interaction, arrowFocus, abortError, clockToHours, hoursToClock, releaseArt } from './dom.js?v=49a66a1c';
+import { T, METER_IDS, METER_NAMES, PLACES, LANDMARKS, LANG } from './strings.js?v=49a66a1c';
+import { pickEnding, metersForEnding } from './endings.js?v=49a66a1c';
+import { hintFor, curbHint } from './hints.js?v=49a66a1c';
+import { voiceKey, voiceInfo } from './sound.js?v=49a66a1c';
+import { createHud } from './ui/hud.js?v=49a66a1c';
+import { createToasts } from './ui/toast.js?v=49a66a1c';
+import { showTitle } from './ui/title.js?v=49a66a1c';
+import { showRoleSelect } from './ui/role-select.js?v=49a66a1c';
+import { runDialogue } from './ui/dialogue.js?v=49a66a1c';
+import { runChoice } from './ui/choice.js?v=49a66a1c';
+import { runQuiz } from './ui/quiz.js?v=49a66a1c';
+import { showMissionCard, showMissionClear, showChapterCard } from './ui/mission-card.js?v=49a66a1c';
+import { pickWork } from './ui/side-pick.js?v=49a66a1c';
+import { openSideList } from './ui/side-list.js?v=49a66a1c';
+import { blankGain, scaleSideEffects, yearDone, openSides, sidesAt, chapterProgress, chapterRefs, sideGroups, appendixCards } from './side.js?v=49a66a1c';
+import { showPlaceCard } from './ui/place-card.js?v=49a66a1c';
+import { playCutscene } from './ui/cutscene.js?v=49a66a1c';
+import { showEnding } from './ui/ending.js?v=49a66a1c';
+import { openProposal } from './ui/proposal.js?v=49a66a1c';
+import { openJudge } from './ui/judge.js?v=49a66a1c';
+import { playLines, playPrologue, playMorning, playFeedFor, playInterlude, playFinale, proposalPages, grandmaWithUs } from './story.js?v=49a66a1c'; // A26
+import { openMenu, askConfirm, enableLightDismiss, soundControls } from './ui/menu.js?v=49a66a1c';
+import { openManual } from './ui/manual.js?v=49a66a1c';
+import { openElderCard } from './ui/elder-card.js?v=49a66a1c';
+import { langControls } from './ui/lang-switch.js?v=49a66a1c';
+import { createCoach } from './ui/coach.js?v=49a66a1c';
+import { shareResult } from './share.js?v=49a66a1c';
+import { VERSION } from './version.js?v=49a66a1c';
+import { highQuality } from './save.js?v=49a66a1c';
+import { placeInspirations, sweepPickups, nearestPickup, punctualBonus, INSPIRE_BRAND_EVERY, INSPIRE_BRAND } from './ride.js?v=49a66a1c';
+import { createInspireChip } from './ui/inspire.js?v=49a66a1c';
+import { showYearSelect } from './ui/year-select.js?v=49a66a1c';
 
 // 固定規則：docs/CONTRACTS.md 第 3.4 節。
 const QUIZ_RIGHT = { trust: 3 };
@@ -213,7 +213,7 @@ export class Game {
     this.engineKind = engineKind;
     this.hasEngine = true;
     // 第七輪記憶體：劇照出現時的回收要同步做（見 setScene），先把模組拿好（引擎已經載過，這裡不會多下載）
-    if (engineKind === 'real') import('../engine/3d/gpu-only.js?v=13a65466').then((m) => { this.gpuOnly = m; }).catch(() => {});
+    if (engineKind === 'real') import('../engine/3d/gpu-only.js?v=49a66a1c').then((m) => { this.gpuOnly = m; }).catch(() => {});
     this.locations = new Map(engine.getLocations().map((loc) => [loc.id, loc]));
     // i18n：地圖上的地點、地標、「玩家」標籤與街景上的介面字（自動駕駛中等）換成譯名（引擎的世界資料與 3D 招牌維持中文）
     if (LANG !== 'zh') engine.setLabels?.({ places: PLACES, landmarks: LANDMARKS, player: `◆ ${T.mapYou}`, ui: T.mapUi });
@@ -578,7 +578,7 @@ export class Game {
       // 合計峰值沒有因此變低（tests/evidence/perf/r7-mem-compare-hardware.json）。
       if (this.engineKind === 'real' && !highQuality() && new URLSearchParams(location.search).get('reclaim') !== '0') {
         if (this.gpuOnly) this.gpuOnly.reclaimNow();
-        else import('../engine/3d/gpu-only.js?v=13a65466').then((m) => { this.gpuOnly = m; m.reclaimNow(); }).catch(() => {});
+        else import('../engine/3d/gpu-only.js?v=49a66a1c').then((m) => { this.gpuOnly = m; m.reclaimNow(); }).catch(() => {});
       }
       scene.dataset.key = key;
       releaseArt(this.assets, scene);

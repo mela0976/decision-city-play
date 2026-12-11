@@ -6,7 +6,7 @@
 // 支線等 missions.json 一到就發、譯檔等清單一到就發——不是一輪等完再發下一輪。
 // 標題畫面要等內容載完才出現，手機網路每多一輪往返就多等零點幾秒（中文版原本四輪，英日版八輪）。
 
-import { LANG, T, ZH_T } from './strings.js?v=13a65466';
+import { LANG, T, ZH_T } from './strings.js?v=49a66a1c';
 
 export const CONTENT_FILES = ['roles', 'books', 'missions', 'quiz', 'npcs', 'radio', 'grandma', 'endings', 'story', 'feed'];
 const FEED_FORMATS = new Set(['livestream', 'dashcam', 'story', 'forum', 'chat', 'short', 'meeting', 'aichat']);

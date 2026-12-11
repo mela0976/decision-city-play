@@ -3,8 +3,8 @@
 // 每 100 毫秒更新一次，所以每一項都是「值有變才寫 DOM」：騎車時距離一直在跳，
 // 顯示的距離取整（遠的每 10 公尺、近的每 5 公尺跳一次），箭頭角度取到 5 度，讀屏的說明只在個數或大段距離變了才換。
 
-import { h } from '../dom.js?v=13a65466';
-import { T } from '../strings.js?v=13a65466';
+import { h } from '../dom.js?v=49a66a1c';
+import { T } from '../strings.js?v=49a66a1c';
 
 const shownMeters = (m) => (m > 50 ? Math.round(m / 10) * 10 : m > 15 ? Math.round(m / 5) * 5 : m);
 

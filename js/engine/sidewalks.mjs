@@ -1,10 +1,10 @@
-import {convexLeavesWhole,subtractConvex,subtractRectangle} from './paving-geometry.mjs?v=13a65466';
-import {wuxingArcades} from './wuxing-arcades.mjs?v=13a65466'; // A24
+import {convexLeavesWhole,subtractConvex,subtractRectangle} from './paving-geometry.mjs?v=49a66a1c';
+import {wuxingArcades} from './wuxing-arcades.mjs?v=49a66a1c'; // A24
 // All geometry here is in metres (x east, z south). World queries take simulation units.
-import {buildings, inWuxing, inBuilding, metersPerUnit as unit, oldStreetDistrict, roadAt, roadNodes, roads, toGeo, worldContact, worldSignature} from './world.mjs?v=13a65466';
-import {urbanInfill} from './infill.mjs?v=13a65466';
-import {crosswalkEnds} from './crosswalks.mjs?v=13a65466';
-import {bakedSection,bitAt,breathe,decisions,signature,unpackBits} from './data/baked.mjs?v=13a65466'; // R2 boot
+import {buildings, inWuxing, inBuilding, metersPerUnit as unit, oldStreetDistrict, roadAt, roadNodes, roads, toGeo, worldContact, worldSignature} from './world.mjs?v=49a66a1c';
+import {urbanInfill} from './infill.mjs?v=49a66a1c';
+import {crosswalkEnds} from './crosswalks.mjs?v=49a66a1c';
+import {bakedSection,bitAt,breathe,decisions,signature,unpackBits} from './data/baked.mjs?v=49a66a1c'; // R2 boot
 await breathe(); // R2 boot：模組頂層的長計算之間把主執行緒讓出去（見 data/baked.mjs）
 
 const cells = new Map(), asphalt = new Map();
